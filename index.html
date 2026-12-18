@@ -612,6 +612,10 @@
 
                 <!-- Navigasi Tab Rekap (Desktop & Tablet) -->
                 <div class="hidden lg:flex bg-white dark:bg-slate-900 p-1.5 rounded-2xl shadow-soft border border-slate-200/70 dark:border-slate-800 gap-1">
+                    <button type="button" onclick="switchTab('semua')" data-tab="semua"
+                        class="desktop-tab flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-all">
+                        Semua Pesanan
+                    </button>
                     <button type="button" onclick="switchTab('ringkasan')" data-tab="ringkasan"
                         class="desktop-tab flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-all">
                         Ringkasan &amp; Hari
@@ -628,6 +632,55 @@
                         class="desktop-tab flex-1 py-2.5 px-4 rounded-xl text-sm font-bold transition-all">
                         Rekap Tahunan
                     </button>
+                </div>
+
+                <!-- =================================================
+                     KONTEN TAB: SEMUA PESANAN
+                ================================================== -->
+                <div id="tab-semua" class="tab-panel hidden space-y-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 dark:border-slate-800">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Tabel Rekap Semua Pesanan</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Daftar lengkap pemesan, jenis kue, jumlah, tanggal, pembayaran, dan keterangan.</p>
+                            </div>
+                            <span id="allOrdersCount" class="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300 text-xs font-bold">0 pesanan</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+                            <input id="allOrdersCustomerSearch" type="search" oninput="renderAllOrdersTable()" placeholder="Cari berdasarkan nama pemesan..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-red-600">
+                            <div>
+                                <label for="allOrdersStartDate" class="block text-[11px] font-semibold text-slate-500 mb-1">Dari tanggal</label>
+                                <input id="allOrdersStartDate" type="date" onchange="renderAllOrdersTable()"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-red-600">
+                            </div>
+                            <div>
+                                <label for="allOrdersEndDate" class="block text-[11px] font-semibold text-slate-500 mb-1">Sampai tanggal</label>
+                                <input id="allOrdersEndDate" type="date" onchange="renderAllOrdersTable()"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-red-600">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Filter tanggal berlaku untuk tabel ini. Kosongkan tanggal untuk melihat seluruh riwayat.</p>
+                            <button type="button" onclick="resetAllOrdersFilters()" class="text-xs font-bold text-red-700 dark:text-amber-400 hover:underline">Reset pencarian & tanggal</button>
+                        </div>
+                        <div id="allOrdersSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4"></div>
+                        <div class="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                            <table class="w-full table-fixed text-left text-[10px] lg:text-[11px] leading-tight">
+                                <thead class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+                                    <tr>
+                                        <th class="px-1 py-3 w-[4%]">No</th><th class="px-1 py-3 w-[9%]">Tanggal</th><th class="px-1 py-3 w-[10%]">Nama Pemesan</th>
+                                        <th class="px-1 py-3 w-[10%]">Jenis Pesanan</th><th class="px-1 py-3 w-[4%]">Qty</th><th class="px-1 py-3 w-[6%]">Status</th>
+                                        <th class="px-1 py-3 w-[10%] text-right">Total Harga</th><th class="px-1 py-3 w-[10%] text-right">Uang Masuk</th>
+                                        <th class="px-1 py-3 w-[9%] text-right">Sisa</th><th class="px-1 py-3 w-[10%]">Keterangan</th><th class="px-1 py-3 w-[18%] text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="allOrdersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                        <div id="allOrdersMobileList" class="md:hidden space-y-3"></div>
+                        <p id="allOrdersEmpty" class="hidden text-center text-sm text-slate-500 py-8">Tidak ada pesanan sesuai pencarian atau rentang tanggal.</p>
+                    </div>
                 </div>
 
                 <!-- =================================================
@@ -734,13 +787,18 @@
          BOTTOM NAVIGATION BAR KHUSUS HP
     ========================================================== -->
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 px-2 pb-safe">
-        <div class="grid grid-cols-5 h-16 max-w-md mx-auto">
+        <div class="grid grid-cols-6 h-16 max-w-xl mx-auto">
             <button type="button" onclick="switchMobileView('catat')" data-mnav="catat"
                 class="mnav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
                 </svg>
                 <span>Catat</span>
+            </button>
+            <button type="button" onclick="switchMobileView('semua')" data-mnav="semua"
+                class="mnav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M4 10h16M4 15h10M4 20h16"></path></svg>
+                <span>Pesanan</span>
             </button>
             <button type="button" onclick="switchMobileView('ringkasan')" data-mnav="ringkasan"
                 class="mnav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors">
@@ -2729,6 +2787,7 @@ notify pgrst, 'reload schema';</textarea>
             renderDayOfWeekRecap(list);
             renderCustomBreakdown(list);
             renderDailyRecap(list);
+            renderAllOrdersTable();
             renderMonthlyRecap(list, catNames);
             renderYearlyRecap(list, catNames);
         }
@@ -2895,6 +2954,110 @@ notify pgrst, 'reload schema';</textarea>
                     <p class="text-xs text-slate-400 mt-1">Catat pemasukan orderan pertama Anda atau ubah filter di atas.</p>
                 </div>
             `;
+        }
+
+        function resetAllOrdersFilters() {
+            ['allOrdersCustomerSearch', 'allOrdersStartDate', 'allOrdersEndDate'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            renderAllOrdersTable();
+        }
+
+        function formatOrderDateShort(dateValue) {
+            if (!dateValue) return '-';
+            const parts = String(dateValue).split('-');
+            if (parts.length !== 3) return String(dateValue);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const day = String(Number(parts[2])).padStart(2, '0');
+            const month = months[Number(parts[1]) - 1];
+            return month ? `${day} ${month} ${parts[0]}` : String(dateValue);
+        }
+
+        function renderAllOrdersTable() {
+            const body = document.getElementById('allOrdersTableBody');
+            if (!body) return;
+            const search = (document.getElementById('allOrdersCustomerSearch')?.value || '').trim().toLowerCase();
+            const start = document.getElementById('allOrdersStartDate')?.value || '';
+            const end = document.getElementById('allOrdersEndDate')?.value || '';
+            const base = getFilteredOrders();
+            const list = base.filter(item => {
+                if (start && item.date < start) return false;
+                if (end && item.date > end) return false;
+                if (search && !(item.customerName || '').toLowerCase().includes(search)) return false;
+                return true;
+            }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+            const totalValue = list.reduce((sum, item) => sum + getOrderPaymentMetrics(item).total, 0);
+            const paid = list.reduce((sum, item) => sum + getOrderPaymentMetrics(item).paid, 0);
+            const remaining = list.reduce((sum, item) => sum + getOrderPaymentMetrics(item).remaining, 0);
+            const count = document.getElementById('allOrdersCount');
+            if (count) count.textContent = `${list.length} pesanan`;
+            const summary = document.getElementById('allOrdersSummary');
+            if (summary) summary.innerHTML = [
+                ['Jumlah Pesanan', list.length + ' order'],
+                ['Total Nilai Order', formatRupiah(totalValue)],
+                ['Total Uang Masuk', formatRupiah(paid)],
+                ['Sisa Pembayaran', formatRupiah(remaining)]
+            ].map(([label, value]) => `<div class="rounded-xl bg-slate-50 dark:bg-slate-800 p-3"><p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${label}</p><p class="text-sm font-extrabold text-slate-900 dark:text-white mt-1 break-words">${value}</p></div>`).join('');
+
+            body.innerHTML = list.map((item, index) => {
+                const pay = getOrderPaymentMetrics(item);
+                const info = getDateInfo(item.date);
+                const title = item.customName ? `${item.type} — ${item.customName}` : item.type;
+                const statusClass = pay.status === 'DP'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+                return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                    <td class="px-1.5 py-3 break-words text-slate-500">${index + 1}</td>
+                    <td class="px-1.5 py-3 break-words whitespace-nowrap font-medium">${formatOrderDateShort(item.date)}</td>
+                    <td class="px-1.5 py-3 break-words font-bold text-slate-900 dark:text-white">${escapeHtml(item.customerName || '-')}</td>
+                    <td class="px-1.5 py-2">${escapeHtml(title || '-')}</td>
+                    <td class="px-1.5 py-3 break-words whitespace-nowrap">${escapeHtml(item.qty || '-')}</td>
+                    <td class="px-1.5 py-2"><span class="px-2 py-1 rounded-lg font-bold ${statusClass}">${pay.status}</span></td>
+                    <td class="px-1.5 py-3 break-words text-right whitespace-nowrap font-semibold">${formatRupiah(pay.total)}</td>
+                    <td class="px-1.5 py-3 break-words text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400 font-semibold">${formatRupiah(pay.paid)}</td>
+                    <td class="px-1.5 py-3 break-words text-right whitespace-nowrap text-rose-600 dark:text-rose-400 font-semibold">${formatRupiah(pay.remaining)}</td>
+                    <td class="px-1 py-3 break-words whitespace-normal">${escapeHtml(item.note || '-')}</td>
+                    <td class="px-1 py-2"><div class="flex flex-col xl:flex-row items-stretch justify-center gap-1">
+                        <button type="button" onclick="openEditModal(${item.id})" class="w-full xl:w-auto px-1.5 py-1.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 font-extrabold text-[10px] whitespace-nowrap">✎ Edit</button>
+                        <button type="button" onclick="confirmDeleteOrder(${item.id})" class="w-full xl:w-auto px-1.5 py-1.5 rounded-md bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 font-extrabold text-[10px] whitespace-nowrap">✕ Hapus</button>
+                    </div></td>
+                </tr>`;
+            }).join('');
+
+            const mobileList = document.getElementById('allOrdersMobileList');
+            if (mobileList) {
+                mobileList.innerHTML = list.map((item, index) => {
+                    const pay = getOrderPaymentMetrics(item);
+                    const info = getDateInfo(item.date);
+                    const title = item.customName ? `${item.type} — ${item.customName}` : item.type;
+                    const statusClass = pay.status === 'DP'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+                    return `<article class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-sm">
+                        <div class="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
+                            <div class="min-w-0"><p class="text-[10px] text-slate-500">Pesanan #${index + 1} · ${formatOrderDateShort(item.date)}</p>
+                            <h4 class="font-extrabold text-sm text-slate-900 dark:text-white break-words">${escapeHtml(item.customerName || 'Tanpa nama')}</h4></div>
+                            <span class="shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold ${statusClass}">${pay.status}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                            <div><p class="text-[10px] text-slate-500">Jenis Pesanan</p><p class="font-semibold break-words">${escapeHtml(title || '-')}</p></div>
+                            <div><p class="text-[10px] text-slate-500">Qty / Jumlah</p><p class="font-semibold break-words">${escapeHtml(item.qty || '-')}</p></div>
+                            <div><p class="text-[10px] text-slate-500">Total Harga</p><p class="font-bold">${formatRupiah(pay.total)}</p></div>
+                            <div><p class="text-[10px] text-slate-500">Uang Masuk</p><p class="font-bold text-emerald-700 dark:text-emerald-400">${formatRupiah(pay.paid)}</p></div>
+                            <div><p class="text-[10px] text-slate-500">Sisa Pembayaran</p><p class="font-bold text-rose-600 dark:text-rose-400">${formatRupiah(pay.remaining)}</p></div>
+                            <div><p class="text-[10px] text-slate-500">Keterangan / Catatan</p><p class="break-words">${escapeHtml(item.note || '-')}</p></div>
+                        </div>
+                        <div class="flex gap-2 mt-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <button type="button" onclick="openEditModal(${item.id})" class="flex-1 py-2 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 text-xs font-bold">Edit</button>
+                            <button type="button" onclick="confirmDeleteOrder(${item.id})" class="flex-1 py-2 rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 text-xs font-bold">Hapus</button>
+                        </div>
+                    </article>`;
+                }).join('');
+            }
+            const empty = document.getElementById('allOrdersEmpty');
+            if (empty) empty.classList.toggle('hidden', list.length > 0);
         }
 
         function renderDailyRecap(list) {
