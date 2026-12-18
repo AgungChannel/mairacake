@@ -1327,8 +1327,8 @@ notify pgrst, 'reload schema';</textarea>
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
                     <p class="font-bold text-slate-800 dark:text-white mb-1">Cara Pasang di Layar Utama HP:</p>
                     <ol class="list-decimal pl-4 space-y-1">
-                        <li>Unduh 3 file di bawah (<b>icon-512.png</b>, <b>manifest.json</b>, <b>sw.js</b>) lalu taruh sejajar dengan <b>index.html</b> di hosting HTTPS (misal Vercel / Netlify).</li>
-                        <li>Buka di Chrome HP, ketuk menu titik tiga (<b>&#8942;</b>) &rarr; <b>Tambahkan ke layar utama / Install aplikasi</b>.</li>
+                        <li>Upload semua file dalam paket PWA (index.html, manifest.json, sw.js, icon-192.png, icon-512.png) ke folder yang sama pada hosting HTTPS. Jangan hanya upload index.html.</li>
+                        <li>Buka URL hosting melalui Chrome Android (bukan preview file lokal), tunggu halaman selesai dimuat, lalu pilih menu titik tiga (⋮) &rarr; Install aplikasi. Pastikan manifest dan Service Worker berstatus Siap.</li>
                     </ol>
                 </div>
 
@@ -1859,9 +1859,13 @@ notify pgrst, 'reload schema';</textarea>
         }
 
         function registerPwaServiceWorker() {
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
-            }
+            if (!('serviceWorker' in navigator)) return;
+            if (!(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+            const swUrl = new URL('sw.js', document.baseURI);
+            const appScope = new URL('./', document.baseURI).pathname;
+            navigator.serviceWorker.register(swUrl.href, { scope: appScope, updateViaCache: 'none' })
+                .then(reg => reg.update().catch(() => {}))
+                .catch(err => console.error('PWA Service Worker gagal didaftarkan:', err));
         }
 
         /**
