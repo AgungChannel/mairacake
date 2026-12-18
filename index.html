@@ -50,6 +50,84 @@
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
     <!-- =========================================================
+         SPLASH SCREEN / LOGO LOAD APLIKASI DI HP & DESKTOP
+    ========================================================== -->
+    <div id="appSplashScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-red-950 via-red-900 to-slate-950 px-6 text-center transition-opacity duration-500">
+        <div class="relative w-64 max-w-[78vw] aspect-[16/10] rounded-[999px] overflow-hidden ring-4 ring-amber-400/90 shadow-2xl bg-red-800 flex items-center justify-center animate-pulse">
+            <!-- Fallback Inline SVG Presisi Maira Cake (Sesuai Maira Cake_2.png) -->
+            <svg id="splashLogoSvg" viewBox="0 0 420 260" class="w-full h-full block" aria-label="Logo Load Maira Cake">
+                <defs>
+                    <linearGradient id="splashBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#c82315"></stop>
+                        <stop offset="55%" stop-color="#a81c0f"></stop>
+                        <stop offset="100%" stop-color="#8b140b"></stop>
+                    </linearGradient>
+                    <linearGradient id="splashGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fde047"></stop>
+                        <stop offset="50%" stop-color="#f59e0b"></stop>
+                        <stop offset="100%" stop-color="#eab308"></stop>
+                    </linearGradient>
+                </defs>
+                <ellipse cx="210" cy="130" rx="202" ry="122" fill="url(#splashBgGrad)" stroke="url(#splashGoldGrad)" stroke-width="10"></ellipse>
+                <!-- Karakter Koki Kecil di Kiri -->
+                <g transform="translate(36, 54)">
+                    <ellipse cx="40" cy="24" rx="34" ry="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"></ellipse>
+                    <rect x="20" y="34" width="40" height="10" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"></rect>
+                    <circle cx="40" cy="60" r="22" fill="#7c4a1d"></circle>
+                    <ellipse cx="40" cy="64" rx="17" ry="16" fill="#fde2c4"></ellipse>
+                    <path d="M23 56 Q32 45 40 53 Q48 45 57 56" fill="#7c4a1d"></path>
+                    <path d="M31 63 Q34 59 37 63" fill="none" stroke="#3b1d0a" stroke-width="2" stroke-linecap="round"></path>
+                    <path d="M43 63 Q46 59 49 63" fill="none" stroke="#3b1d0a" stroke-width="2" stroke-linecap="round"></path>
+                    <circle cx="29" cy="68" r="3" fill="#fca5a5" opacity="0.8"></circle>
+                    <circle cx="51" cy="68" r="3" fill="#fca5a5" opacity="0.8"></circle>
+                    <path d="M36 70 Q40 74 44 70" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round"></path>
+                    <!-- Badan & Celemek Pink -->
+                    <path d="M26 82 L54 82 L58 112 L22 112 Z" fill="#f472b6"></path>
+                    <!-- Nampan & Kue Ulang Tahun Pink -->
+                    <rect x="17" y="92" width="46" height="5" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"></rect>
+                    <rect x="26" y="79" width="28" height="13" rx="3" fill="#fbcfe8" stroke="#be185d" stroke-width="1.2"></rect>
+                    <rect x="30" y="72" width="20" height="8" rx="2.5" fill="#f9a8d4" stroke="#be185d" stroke-width="1.2"></rect>
+                    <circle cx="40" cy="70" r="2.2" fill="#ef4444"></circle>
+                </g>
+                <!-- Cupcake Putih dengan Hati di Kanan -->
+                <g transform="translate(316, 78)">
+                    <path d="M12 46 L18 76 L54 76 L60 46 Z" fill="#ffffff" stroke="#111827" stroke-width="2.5"></path>
+                    <line x1="24" y1="46" x2="26" y2="76" stroke="#111827" stroke-width="2"></line>
+                    <line x1="36" y1="46" x2="36" y2="76" stroke="#111827" stroke-width="2"></line>
+                    <line x1="48" y1="46" x2="46" y2="76" stroke="#111827" stroke-width="2"></line>
+                    <path d="M8 46 C8 26 22 18 36 16 C28 10 38 4 44 12 C56 16 64 28 64 46 Z" fill="#ffffff" stroke="#111827" stroke-width="2.5"></path>
+                    <path d="M46 25 C43 21 38 24 41 29 L46 34 L51 29 C54 24 49 21 46 25 Z" fill="none" stroke="#111827" stroke-width="2.2"></path>
+                </g>
+                <!-- Teks Utama Maira Cake -->
+                <text x="220" y="96" text-anchor="middle" fill="#ffffff" stroke="#f59e0b" stroke-width="2.5" paint-order="stroke" font-family="Georgia, serif" font-style="italic" font-weight="800" font-size="68">Maira</text>
+                <text x="226" y="142" text-anchor="middle" fill="#ffffff" stroke="#f59e0b" stroke-width="2" paint-order="stroke" font-family="Georgia, serif" font-style="italic" font-weight="800" font-size="44">Cake</text>
+                <!-- Nomor WA -->
+                <g transform="translate(115, 155)">
+                    <rect x="0" y="0" width="28" height="28" rx="7" fill="#22c55e" stroke="#ffffff" stroke-width="1.5"></rect>
+                    <path d="M8 10 C8 16 14 21 19 20 L21 17 L18 15 L16 16 C14 15 12 13 11 11 L13 9 L11 7 Z" fill="#ffffff"></path>
+                    <text x="36" y="21" fill="#ffffff" font-family="Inter, sans-serif" font-weight="800" font-size="22">089 632 772 655</text>
+                </g>
+                <!-- Alamat & Tagline -->
+                <text x="210" y="206" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="16">Candirejo, Pringapus - Kab.Semarang</text>
+                <text x="210" y="232" text-anchor="middle" fill="#ffffff" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="22">Original Homemade</text>
+            </svg>
+            <img id="splashLogoImg" src="Maira Cake_2.png" alt="Logo Load Maira Cake"
+                onerror="handleLogoImgError(this)"
+                class="absolute inset-0 w-full h-full object-contain bg-white/95 p-1">
+        </div>
+        <div class="mt-6 flex flex-col items-center gap-2">
+            <p class="text-white font-extrabold text-lg tracking-tight">Maira Cake</p>
+            <div class="flex items-center gap-2 text-xs font-semibold text-amber-200/90">
+                <svg class="w-4 h-4 animate-spin text-amber-400" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                </svg>
+                <span id="splashStatusText">Memuat aplikasi &amp; data orderan...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
          HEADER / NAVBAR ATAS (Sticky Glassmorphism — 1 Baris Rapi)
     ========================================================== -->
     <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
@@ -57,42 +135,44 @@
             <!-- Brand Logo Maira Cake -->
             <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button type="button" onclick="triggerLogoUpload()" title="Klik untuk ganti / muat foto logo Maira Cake"
-                    class="group relative w-11 h-10 sm:w-14 sm:h-11 rounded-full overflow-hidden ring-2 ring-amber-400 dark:ring-amber-500/80 shadow-md shrink-0 bg-red-800 focus:outline-none focus:ring-red-600 transition active:scale-95">
+                    class="group relative w-12 h-9 sm:w-16 sm:h-11 rounded-full overflow-hidden ring-2 ring-amber-400 dark:ring-amber-500/80 shadow-md shrink-0 bg-red-800 focus:outline-none focus:ring-red-600 transition active:scale-95">
                     <!-- Fallback Inline SVG Oval Merah Crimson & Emas Maira Cake -->
-                    <svg id="brandLogoSvg" viewBox="0 0 220 140" class="w-full h-full block" aria-label="Logo Maira Cake">
+                    <svg id="brandLogoSvg" viewBox="0 0 420 260" class="w-full h-full block" aria-label="Logo Maira Cake">
                         <defs>
                             <linearGradient id="mairaBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#b91c1c"></stop>
-                                <stop offset="55%" stop-color="#991b1b"></stop>
-                                <stop offset="100%" stop-color="#7f1d1d"></stop>
+                                <stop offset="0%" stop-color="#c82315"></stop>
+                                <stop offset="55%" stop-color="#a81c0f"></stop>
+                                <stop offset="100%" stop-color="#8b140b"></stop>
                             </linearGradient>
                             <linearGradient id="mairaGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                                 <stop offset="0%" stop-color="#fde047"></stop>
                                 <stop offset="50%" stop-color="#f59e0b"></stop>
-                                <stop offset="100%" stop-color="#d97706"></stop>
+                                <stop offset="100%" stop-color="#eab308"></stop>
                             </linearGradient>
                         </defs>
-                        <ellipse cx="110" cy="70" rx="104" ry="64" fill="url(#mairaBgGrad)" stroke="url(#mairaGoldGrad)" stroke-width="7"></ellipse>
-                        <!-- Ilustrasi Cupcake Kecil di Kanan -->
-                        <g transform="translate(156, 36)">
-                            <path d="M8 32 L12 52 L32 52 L36 32 Z" fill="#fef3c7" stroke="#78350f" stroke-width="2"></path>
-                            <line x1="16" y1="32" x2="17" y2="52" stroke="#d97706" stroke-width="1.5"></line>
-                            <line x1="22" y1="32" x2="22" y2="52" stroke="#d97706" stroke-width="1.5"></line>
-                            <line x1="28" y1="32" x2="27" y2="52" stroke="#d97706" stroke-width="1.5"></line>
-                            <path d="M6 32 C6 20 14 14 22 14 C30 14 38 20 38 32 Z" fill="#ffffff" stroke="#fde68a" stroke-width="2"></path>
-                            <path d="M14 16 C16 8 24 6 26 14" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"></path>
-                            <circle cx="23" cy="9" r="4" fill="#ef4444"></circle>
+                        <ellipse cx="210" cy="130" rx="202" ry="122" fill="url(#mairaBgGrad)" stroke="url(#mairaGoldGrad)" stroke-width="12"></ellipse>
+                        <!-- Koki Kecil di Kiri -->
+                        <g transform="translate(36, 54)">
+                            <ellipse cx="40" cy="24" rx="34" ry="19" fill="#ffffff"></ellipse>
+                            <circle cx="40" cy="60" r="22" fill="#7c4a1d"></circle>
+                            <ellipse cx="40" cy="64" rx="17" ry="16" fill="#fde2c4"></ellipse>
+                            <path d="M26 82 L54 82 L58 112 L22 112 Z" fill="#f472b6"></path>
+                            <rect x="25" y="78" width="30" height="14" rx="3" fill="#fbcfe8"></rect>
                         </g>
-                        <!-- Teks Maira Cake -->
-                        <text x="86" y="64" text-anchor="middle" fill="#ffffff" stroke="#f59e0b" stroke-width="1.2" font-family="Georgia, serif" font-style="italic" font-weight="800" font-size="36">Maira</text>
-                        <text x="90" y="96" text-anchor="middle" fill="#fef3c7" stroke="#d97706" stroke-width="0.9" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="25">Cake</text>
-                        <text x="110" y="118" text-anchor="middle" fill="#fde68a" font-family="Inter, sans-serif" font-weight="600" font-size="11">Original Homemade</text>
+                        <!-- Cupcake di Kanan -->
+                        <g transform="translate(316, 78)">
+                            <path d="M12 46 L18 76 L54 76 L60 46 Z" fill="#ffffff" stroke="#111827" stroke-width="3"></path>
+                            <path d="M8 46 C8 26 22 18 36 16 C28 10 38 4 44 12 C56 16 64 28 64 46 Z" fill="#ffffff" stroke="#111827" stroke-width="3"></path>
+                        </g>
+                        <text x="220" y="102" text-anchor="middle" fill="#ffffff" stroke="#f59e0b" stroke-width="3" paint-order="stroke" font-family="Georgia, serif" font-style="italic" font-weight="800" font-size="72">Maira</text>
+                        <text x="224" y="152" text-anchor="middle" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" paint-order="stroke" font-family="Georgia, serif" font-style="italic" font-weight="800" font-size="46">Cake</text>
+                        <text x="210" y="206" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-weight="800" font-size="22">089 632 772 655</text>
                     </svg>
 
-                    <!-- Foto Asli Maira Cake.png (Jika tersedia di folder / diunggah pengguna) -->
-                    <img id="brandLogoImg" src="Maira Cake.png" alt="Logo Maira Cake"
-                        onerror="if(typeof handleLogoImgError==='function'){handleLogoImgError(this);}else{this.classList.add('hidden');}"
-                        class="absolute inset-0 w-full h-full object-cover">
+                    <!-- Foto Asli Maira Cake_2.png (Otomatis fallback ke Maira Cake.png lalu SVG) -->
+                    <img id="brandLogoImg" src="Maira Cake_2.png" alt="Logo Maira Cake"
+                        onerror="handleLogoImgError(this)"
+                        class="absolute inset-0 w-full h-full object-contain bg-white/95">
                 </button>
                 <input type="file" id="logoFileInput" accept="image/*" class="hidden" onchange="handleLogoFileChange(event)">
 
@@ -1108,9 +1188,7 @@
                     <button type="button" onclick="copySupabaseSql()"
                         class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-950 dark:text-red-300 transition active:scale-95">
                         Salin SQL
-                    </button>
-                </div>
-                <textarea id="supaSqlCode" readonly rows="9"
+                <textarea id="supaSqlCode" readonly rows="12"
                     class="w-full p-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none resize-none">create table if not exists public.mairacake_orders (
   id bigint primary key,
   date date not null,
@@ -1124,6 +1202,8 @@
   note text default '',
   created_at timestamptz default now()
 );
+alter table public.mairacake_orders add column if not exists payment_status text default 'Lunas';
+alter table public.mairacake_orders add column if not exists paid_amount bigint not null default 0;
 alter table public.mairacake_orders enable row level security;
 drop policy if exists "Akses penuh Maira Cake" on public.mairacake_orders;
 create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using (true) with check (true);</textarea>
@@ -1210,10 +1290,20 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         const THEME_KEY = 'mairacake_theme_v1';
         const LOGO_KEY = 'mairacake_custom_logo_v1';
         const INIT_FLAG_KEY = 'mairacake_initialized_v1';
-        const SUPABASE_CFG_KEY = 'mairacake_supabase_cfg_v1';
+        // Gunakan key v2 agar kredensial Supabase baru langsung aktif otomatis di HP & Laptop
+        const SUPABASE_CFG_KEY = 'mairacake_supabase_cfg_v2';
         const SUPABASE_TABLE = 'mairacake_orders';
         const LOGO_ROW_ID = 1;
         const LOGO_ROW_TYPE = '__APP_LOGO__';
+
+        // Konfigurasi Supabase Maira Cake (Otomatis Terhubung di HP & Laptop)
+        const DEFAULT_SUPABASE_CONFIG = {
+            url: 'https://ficfikygblriuvqhetdz.supabase.co',
+            key: 'sb_publishable_6UQMlTutCHiEyrpfXgNtCg_Ffpm0x8V'
+        };
+
+        // Kandidat file logo lokal di folder hosting (prioritas gambar lampiran Maira Cake_2.png)
+        const LOGO_FILE_CANDIDATES = ['Maira Cake_2.png', 'Maira Cake.png', 'logo.png', 'icon-512.png'];
 
         const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         const HARI_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Senin -> Minggu
@@ -1465,11 +1555,29 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
         /**
          * =====================================================================
-         * PENGELOLAAN LOGO MAIRA CAKE & PWA MANIFEST
+         * PENGELOLAAN LOGO MAIRA CAKE, SPLASH SCREEN & PWA MANIFEST
          * =====================================================================
          */
         function handleLogoImgError(imgEl) {
-            if (imgEl) imgEl.classList.add('hidden');
+            if (!imgEl) return;
+            const currentIdx = Number(imgEl.dataset.logoIdx || '0');
+            const nextIdx = currentIdx + 1;
+            if (nextIdx < LOGO_FILE_CANDIDATES.length) {
+                imgEl.dataset.logoIdx = String(nextIdx);
+                imgEl.src = LOGO_FILE_CANDIDATES[nextIdx];
+            } else {
+                imgEl.classList.add('hidden');
+            }
+        }
+
+        function hideSplashScreen() {
+            const splash = document.getElementById('appSplashScreen');
+            if (!splash || splash.dataset.hidden === '1') return;
+            splash.dataset.hidden = '1';
+            splash.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                splash.classList.add('hidden');
+            }, 480);
         }
 
         function triggerLogoUpload() {
@@ -1526,11 +1634,16 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         }
 
         function applyBrandLogo(src) {
-            const imgEl = document.getElementById('brandLogoImg');
-            if (!imgEl || !src) return;
+            if (!src) return;
             currentLogoDataUrl = src;
-            imgEl.classList.remove('hidden');
-            imgEl.src = src;
+            ['brandLogoImg', 'splashLogoImg'].forEach(id => {
+                const imgEl = document.getElementById(id);
+                if (imgEl) {
+                    imgEl.dataset.logoIdx = String(LOGO_FILE_CANDIDATES.length);
+                    imgEl.classList.remove('hidden');
+                    imgEl.src = src;
+                }
+            });
         }
 
         function initAppLogo() {
@@ -1540,10 +1653,12 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                     applyBrandLogo(savedLogo);
                     initPwaManifest(savedLogo);
                 } else {
-                    const imgEl = document.getElementById('brandLogoImg');
-                    if (imgEl && imgEl.complete && imgEl.naturalWidth === 0) {
-                        imgEl.classList.add('hidden');
-                    }
+                    ['brandLogoImg', 'splashLogoImg'].forEach(id => {
+                        const imgEl = document.getElementById(id);
+                        if (imgEl && imgEl.complete && imgEl.naturalWidth === 0) {
+                            handleLogoImgError(imgEl);
+                        }
+                    });
                     initPwaManifest(null);
                 }
             } catch (e) {
@@ -1558,51 +1673,60 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 canvas.height = size;
                 const ctx = canvas.getContext('2d');
 
-                const drawFallback = () => {
-                    ctx.fillStyle = '#991b1b';
-                    ctx.fillRect(0, 0, size, size);
-
-                    ctx.beginPath();
-                    ctx.arc(size / 2, size / 2, size * 0.44, 0, Math.PI * 2);
-                    ctx.lineWidth = size * 0.035;
-                    ctx.strokeStyle = '#f59e0b';
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = `italic 800 ${Math.round(size * 0.22)}px Georgia, serif`;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('Maira', size / 2, size * 0.43);
-
-                    ctx.fillStyle = '#fde68a';
-                    ctx.font = `italic 700 ${Math.round(size * 0.14)}px Georgia, serif`;
-                    ctx.fillText('Cake', size / 2, size * 0.62);
-
+                const drawSvgFallback = () => {
                     try {
-                        resolve(canvas.toDataURL('image/png'));
-                    } catch (e) {
-                        resolve('');
-                    }
+                        const svgEl = document.getElementById('splashLogoSvg') || document.getElementById('brandLogoSvg');
+                        if (svgEl) {
+                            const xml = new XMLSerializer().serializeToString(svgEl);
+                            const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+                            const url = URL.createObjectURL(svgBlob);
+                            const svgImg = new Image();
+                            svgImg.onload = () => {
+                                ctx.fillStyle = '#991b1b';
+                                ctx.fillRect(0, 0, size, size);
+                                const h = size * 0.64;
+                                ctx.drawImage(svgImg, 0, (size - h) / 2, size, h);
+                                URL.revokeObjectURL(url);
+                                try { resolve(canvas.toDataURL('image/png')); } catch (e) { resolve(''); }
+                            };
+                            svgImg.onerror = () => {
+                                URL.revokeObjectURL(url);
+                                resolve('');
+                            };
+                            svgImg.src = url;
+                            return;
+                        }
+                    } catch (e) {}
+                    resolve('');
                 };
 
-                const source = customLogoDataUrl || currentLogoDataUrl || '';
+                const brandImgEl = document.getElementById('brandLogoImg');
+                const loadedFileSrc = (brandImgEl && !brandImgEl.classList.contains('hidden') && brandImgEl.complete && brandImgEl.naturalWidth > 0)
+                    ? brandImgEl.currentSrc || brandImgEl.src
+                    : '';
+
+                const source = customLogoDataUrl || currentLogoDataUrl || loadedFileSrc || '';
                 if (!source) {
-                    drawFallback();
+                    drawSvgFallback();
                     return;
                 }
 
                 const img = new Image();
+                img.crossOrigin = 'anonymous';
                 img.onload = () => {
-                    ctx.fillStyle = '#991b1b';
+                    ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, size, size);
-                    ctx.drawImage(img, 0, 0, size, size);
+                    const scale = Math.min((size * 0.94) / img.width, (size * 0.94) / img.height);
+                    const w = img.width * scale;
+                    const h = img.height * scale;
+                    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
                     try {
                         resolve(canvas.toDataURL('image/png'));
                     } catch (e) {
-                        resolve('');
+                        drawSvgFallback();
                     }
                 };
-                img.onerror = drawFallback;
+                img.onerror = drawSvgFallback;
                 img.src = source;
             });
         }
@@ -1615,6 +1739,50 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                     const apple = document.getElementById('appleTouchIcon');
                     if (fav) fav.href = icon512;
                     if (apple) apple.href = icon512;
+                }
+
+                // Cek apakah manifest.json statis tersedia di hosting; jika belum, pasang manifest dinamis agar ikon HP sama
+                let staticManifestOk = false;
+                if (location.protocol === 'https:' || location.hostname === 'localhost') {
+                    try {
+                        const res = await fetch('./manifest.json', { cache: 'no-store' });
+                        if (res.ok) {
+                            const txt = await res.text();
+                            if (txt.trim().startsWith('{') && txt.includes('short_name')) {
+                                staticManifestOk = true;
+                            }
+                        }
+                    } catch (e) {
+                        staticManifestOk = false;
+                    }
+                }
+
+                if (!staticManifestOk && icon512) {
+                    const icon192 = await renderAppIconPng(customLogoDataUrl, 192);
+                    const manifestObj = {
+                        id: location.origin + '/',
+                        name: 'Maira Cake — Catatan & Rekap Pemasukan Orderan Kue',
+                        short_name: 'Maira Cake',
+                        description: 'Aplikasi pencatatan & rekap pemasukan orderan kue Maira Cake',
+                        start_url: location.origin + location.pathname,
+                        scope: location.origin + '/',
+                        display: 'standalone',
+                        background_color: '#7f1d1d',
+                        theme_color: '#b91c1c',
+                        icons: [
+                            { src: icon192 || icon512, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+                            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+                        ]
+                    };
+                    const encoded = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+                    const oldLink = document.getElementById('pwaManifestLink');
+                    if (oldLink) oldLink.remove();
+                    const newLink = document.createElement('link');
+                    newLink.id = 'pwaManifestLink';
+                    newLink.rel = 'manifest';
+                    newLink.href = encoded;
+                    document.head.appendChild(newLink);
                 }
             } catch (e) {}
         }
@@ -3190,7 +3358,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
         /**
          * =====================================================================
-         * CLOUD SYNC SUPABASE (DEFAULT MODE LOKAL)
+         * CLOUD SYNC SUPABASE (AUTO-CONNECT + KOMPATIBEL PENUH sb_publishable_)
          * =====================================================================
          */
         function isSupabaseConnected() {
@@ -3213,7 +3381,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         }
 
         function loadSupabaseConfig() {
-            // Cek parameter Auto-Connect di URL (#supa=...)
+            // 1. Cek parameter Auto-Connect di URL (#supa=...)
             try {
                 if (location.hash && location.hash.startsWith('#supa=')) {
                     const decoded = JSON.parse(atob(decodeURIComponent(location.hash.slice(6))));
@@ -3232,9 +3400,15 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 }
             } catch (e) {}
 
+            // 2. Cek konfigurasi tersimpan di localStorage (v2)
             try {
                 const raw = localStorage.getItem(SUPABASE_CFG_KEY);
-                if (raw && raw !== 'OFF') {
+                if (raw === 'OFF') {
+                    supabaseConfig = null;
+                    initSupabaseClient();
+                    return;
+                }
+                if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && parsed.url && parsed.key) {
                         supabaseConfig = {
@@ -3242,11 +3416,71 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                             key: String(parsed.key).trim()
                         };
                         initSupabaseClient();
+                        return;
                     }
                 }
             } catch (e) {
                 supabaseConfig = null;
             }
+
+            // 3. Gunakan konfigurasi bawaan Maira Cake agar HP & Laptop langsung tersinkron
+            if (DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.key) {
+                supabaseConfig = {
+                    url: DEFAULT_SUPABASE_CONFIG.url.trim().replace(/\/+$/, ''),
+                    key: DEFAULT_SUPABASE_CONFIG.key.trim()
+                };
+                initSupabaseClient();
+            }
+        }
+
+        async function supabaseRequest(path, options = {}) {
+            if (!isSupabaseConnected()) {
+                throw new Error('Supabase belum terhubung');
+            }
+            const url = `${supabaseConfig.url}/rest/v1/${path}`;
+            const headers = {
+                'apikey': supabaseConfig.key,
+                ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+                ...(options.headers || {})
+            };
+            // Hanya kirim Authorization Bearer untuk key JWT (eyJ...), jangan untuk sb_publishable_
+            if (!supabaseConfig.key.startsWith('sb_')) {
+                headers['Authorization'] = `Bearer ${supabaseConfig.key}`;
+            }
+
+            const res = await fetch(url, {
+                method: options.method || 'GET',
+                cache: 'no-store',
+                headers,
+                body: options.body ? JSON.stringify(options.body) : undefined
+            });
+
+            if (!res.ok) {
+                let errMsg = `HTTP ${res.status}`;
+                try {
+                    const errJson = await res.json();
+                    errMsg = errJson.message || errJson.hint || errJson.error || errMsg;
+                } catch (e) {}
+                throw new Error(errMsg);
+            }
+
+            const text = await res.text();
+            return text ? JSON.parse(text) : null;
+        }
+
+        function formatFriendlySyncError(rawMsg) {
+            const msg = String(rawMsg || 'Gagal terhubung');
+            const lower = msg.toLowerCase();
+            if (lower.includes('could not find the table') || lower.includes('does not exist') || lower.includes('42p01')) {
+                return 'Tabel mairacake_orders belum dibuat. Jalankan SQL di menu Cloud -> SQL Editor Supabase.';
+            }
+            if (lower.includes('payment_status') || lower.includes('paid_amount') || lower.includes('column')) {
+                return 'Kolom DP belum ada di tabel Supabase. Jalankan ulang SQL di menu Cloud -> SQL Editor.';
+            }
+            if (lower.includes('row-level security') || lower.includes('permission denied') || lower.includes('42501')) {
+                return 'Izin RLS Supabase memblokir akses. Jalankan policy SQL di menu Cloud.';
+            }
+            return msg;
         }
 
         function updateCloudStatusUI() {
@@ -3263,22 +3497,38 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             const diagTime = document.getElementById('supaDiagTime');
             const diagCount = document.getElementById('supaDiagCount');
 
-            if (diagSdk) diagSdk.textContent = isSupabaseConnected() ? (supabaseClient ? 'Supabase SDK v2' : 'REST Fetch') : 'Penyimpanan Lokal';
+            if (diagSdk) diagSdk.textContent = isSupabaseConnected() ? (supabaseClient ? 'Supabase SDK v2 + REST' : 'REST Fetch (sb_key)') : 'Penyimpanan Lokal';
             if (diagTime) diagTime.textContent = lastSyncTime || 'Belum sinkron';
             if (diagCount) diagCount.textContent = `${orders.length} order`;
 
             if (isSupabaseConnected()) {
-                if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 transition active:scale-95';
-                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
-                if (txtShort) txtShort.textContent = 'Cloud';
-                if (txtFull) txtFull.textContent = 'Cloud Aktif';
+                if (lastSyncStatus === 'error') {
+                    if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 transition active:scale-95';
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+                    if (txtShort) txtShort.textContent = 'Retry';
+                    if (txtFull) txtFull.textContent = 'Sync Gagal';
+                    if (banner) {
+                        banner.className = 'mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs font-semibold text-amber-800 dark:text-amber-300';
+                        banner.textContent = `Gagal sinkron: ${formatFriendlySyncError(lastSyncError)}`;
+                    }
+                } else if (lastSyncStatus === 'syncing') {
+                    if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 transition';
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0';
+                    if (txtShort) txtShort.textContent = 'Sync...';
+                    if (txtFull) txtFull.textContent = 'Menyinkronkan...';
+                } else {
+                    if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 transition active:scale-95';
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0';
+                    if (txtShort) txtShort.textContent = 'Cloud';
+                    if (txtFull) txtFull.textContent = 'Cloud Aktif';
+                    if (banner) {
+                        banner.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-700 dark:text-emerald-300';
+                        banner.textContent = 'Status: Terhubung ke Supabase Cloud (Auto-Sync Aktif)';
+                    }
+                }
                 if (quickSyncBtn) quickSyncBtn.classList.remove('hidden');
                 if (syncNowBtn) syncNowBtn.classList.remove('hidden');
                 if (connectedActions) connectedActions.classList.remove('hidden');
-                if (banner) {
-                    banner.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-700 dark:text-emerald-300';
-                    banner.textContent = 'Status: Terhubung ke Supabase Cloud (Auto-Sync Aktif)';
-                }
             } else {
                 if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition active:scale-95';
                 if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
@@ -3331,24 +3581,41 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         async function syncFromSupabase({ silent = true } = {}) {
             if (!isSupabaseConnected() || isSyncing) return false;
             isSyncing = true;
+            lastSyncStatus = 'syncing';
+            updateCloudStatusUI();
             const icon = document.getElementById('headerQuickSyncIcon');
             if (icon) icon.classList.add('animate-spin');
 
             try {
+                let rows = null;
                 if (!supabaseClient) initSupabaseClient();
-                const { data: rows, error } = await supabaseClient
-                    .from(SUPABASE_TABLE)
-                    .select('*')
-                    .order('date', { ascending: false })
-                    .order('id', { ascending: false });
 
-                if (error) throw new Error(error.message);
+                if (supabaseClient) {
+                    try {
+                        const { data, error } = await supabaseClient
+                            .from(SUPABASE_TABLE)
+                            .select('*')
+                            .order('date', { ascending: false })
+                            .order('id', { ascending: false });
+                        if (error) throw new Error(error.message || `Error ${error.code || ''}`);
+                        rows = data;
+                    } catch (sdkErr) {
+                        // Fallback otomatis ke REST API langsung jika SDK bermasalah dengan key/browser
+                        rows = await supabaseRequest(`${SUPABASE_TABLE}?select=*&order=date.desc,id.desc`);
+                    }
+                } else {
+                    rows = await supabaseRequest(`${SUPABASE_TABLE}?select=*&order=date.desc,id.desc`);
+                }
 
                 if (Array.isArray(rows)) {
                     const logoRow = rows.find(r => r.type === LOGO_ROW_TYPE || Number(r.id) === LOGO_ROW_ID);
                     if (logoRow && typeof logoRow.note === 'string' && logoRow.note.startsWith('data:image/')) {
-                        localStorage.setItem(LOGO_KEY, logoRow.note);
-                        applyBrandLogo(logoRow.note);
+                        const savedLogo = localStorage.getItem(LOGO_KEY);
+                        if (savedLogo !== logoRow.note) {
+                            localStorage.setItem(LOGO_KEY, logoRow.note);
+                            applyBrandLogo(logoRow.note);
+                            initPwaManifest(logoRow.note);
+                        }
                     }
 
                     const orderRows = rows.filter(r => r.type !== LOGO_ROW_TYPE && Number(r.id) !== LOGO_ROW_ID);
@@ -3379,7 +3646,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 lastSyncStatus = 'error';
                 lastSyncError = err.message || 'Gagal sinkron';
                 updateCloudStatusUI();
-                if (!silent) showToast(`Gagal sinkronisasi Cloud: ${lastSyncError}`, 'error');
+                if (!silent) showToast(`Gagal sinkron: ${formatFriendlySyncError(lastSyncError)}`, 'error');
                 return false;
             } finally {
                 isSyncing = false;
@@ -3388,44 +3655,98 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         }
 
         async function pushLogoToSupabase(dataUrl) {
-            if (!isSupabaseConnected() || !supabaseClient) return false;
+            if (!isSupabaseConnected() || !dataUrl) return false;
+            const row = {
+                id: LOGO_ROW_ID,
+                date: '2000-01-01',
+                type: LOGO_ROW_TYPE,
+                custom_name: 'logo',
+                customer_name: '',
+                qty: '',
+                amount: 0,
+                payment_status: 'Lunas',
+                paid_amount: 0,
+                note: dataUrl
+            };
             try {
-                const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert([{
-                    id: LOGO_ROW_ID,
-                    date: '2000-01-01',
-                    type: LOGO_ROW_TYPE,
-                    custom_name: 'logo',
-                    customer_name: '',
-                    qty: '',
-                    amount: 0,
-                    note: dataUrl
-                }], { onConflict: 'id' });
-                return !error;
+                if (supabaseClient) {
+                    const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert([row], { onConflict: 'id' });
+                    if (error) throw new Error(error.message);
+                } else {
+                    await supabaseRequest(SUPABASE_TABLE, {
+                        method: 'POST',
+                        headers: { 'Prefer': 'resolution=merge-duplicates' },
+                        body: [row]
+                    });
+                }
+                return true;
             } catch (e) {
-                return false;
+                try {
+                    await supabaseRequest(SUPABASE_TABLE, {
+                        method: 'POST',
+                        headers: { 'Prefer': 'resolution=merge-duplicates' },
+                        body: [row]
+                    });
+                    return true;
+                } catch (e2) {
+                    return false;
+                }
             }
         }
 
         async function pushItemToSupabase(item) {
-            if (!isSupabaseConnected() || !supabaseClient) return false;
+            if (!isSupabaseConnected()) return false;
+            const row = mapRowToSupabase(item);
             try {
-                const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert([mapRowToSupabase(item)], { onConflict: 'id' });
-                if (error) throw new Error(error.message);
+                if (supabaseClient) {
+                    try {
+                        const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert([row], { onConflict: 'id' });
+                        if (error) throw new Error(error.message);
+                    } catch (sdkErr) {
+                        await supabaseRequest(SUPABASE_TABLE, {
+                            method: 'POST',
+                            headers: { 'Prefer': 'resolution=merge-duplicates' },
+                            body: [row]
+                        });
+                    }
+                } else {
+                    await supabaseRequest(SUPABASE_TABLE, {
+                        method: 'POST',
+                        headers: { 'Prefer': 'resolution=merge-duplicates' },
+                        body: [row]
+                    });
+                }
+                const now = new Date();
+                lastSyncStatus = 'ok';
+                lastSyncError = '';
+                lastSyncTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+                updateCloudStatusUI();
                 return true;
             } catch (err) {
-                showToast(`Tersimpan lokal, gagal kirim ke Cloud: ${err.message}`, 'warning');
+                lastSyncStatus = 'error';
+                lastSyncError = err.message || 'Gagal kirim data';
+                updateCloudStatusUI();
+                showToast(`Tersimpan lokal, gagal kirim Cloud: ${formatFriendlySyncError(lastSyncError)}`, 'warning');
                 return false;
             }
         }
 
         async function deleteItemFromSupabase(id) {
-            if (!isSupabaseConnected() || !supabaseClient) return false;
+            if (!isSupabaseConnected()) return false;
             try {
-                const { error } = await supabaseClient.from(SUPABASE_TABLE).delete().eq('id', Number(id));
-                if (error) throw new Error(error.message);
+                if (supabaseClient) {
+                    try {
+                        const { error } = await supabaseClient.from(SUPABASE_TABLE).delete().eq('id', Number(id));
+                        if (error) throw new Error(error.message);
+                    } catch (sdkErr) {
+                        await supabaseRequest(`${SUPABASE_TABLE}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    }
+                } else {
+                    await supabaseRequest(`${SUPABASE_TABLE}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+                }
                 return true;
             } catch (err) {
-                showToast(`Terhapus lokal, gagal hapus di Cloud: ${err.message}`, 'warning');
+                showToast(`Terhapus lokal, gagal hapus di Cloud: ${formatFriendlySyncError(err.message)}`, 'warning');
                 return false;
             }
         }
@@ -3436,12 +3757,18 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 if (isSupabaseConnected() && document.visibilityState === 'visible') {
                     syncFromSupabase({ silent: true });
                 }
-            }, 12000);
+            }, 10000);
 
             if (autoSyncListenersBound) return;
             autoSyncListenersBound = true;
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible' && isSupabaseConnected()) syncFromSupabase({ silent: true });
+            });
+            window.addEventListener('focus', () => {
+                if (isSupabaseConnected()) syncFromSupabase({ silent: true });
+            });
+            window.addEventListener('online', () => {
+                if (isSupabaseConnected()) syncFromSupabase({ silent: true });
             });
         }
 
@@ -3483,17 +3810,48 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         }
 
         async function uploadLocalToSupabase() {
-            if (!isSupabaseConnected() || !supabaseClient) return;
+            if (!isSupabaseConnected()) return;
             try {
                 const payload = orders.map(mapRowToSupabase);
+                const savedLogo = localStorage.getItem(LOGO_KEY);
+                if (savedLogo && savedLogo.startsWith('data:image/')) {
+                    payload.push({
+                        id: LOGO_ROW_ID,
+                        date: '2000-01-01',
+                        type: LOGO_ROW_TYPE,
+                        custom_name: 'logo',
+                        customer_name: '',
+                        qty: '',
+                        amount: 0,
+                        payment_status: 'Lunas',
+                        paid_amount: 0,
+                        note: savedLogo
+                    });
+                }
                 if (payload.length) {
-                    const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(payload, { onConflict: 'id' });
-                    if (error) throw new Error(error.message);
+                    if (supabaseClient) {
+                        try {
+                            const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(payload, { onConflict: 'id' });
+                            if (error) throw new Error(error.message);
+                        } catch (sdkErr) {
+                            await supabaseRequest(SUPABASE_TABLE, {
+                                method: 'POST',
+                                headers: { 'Prefer': 'resolution=merge-duplicates' },
+                                body: payload
+                            });
+                        }
+                    } else {
+                        await supabaseRequest(SUPABASE_TABLE, {
+                            method: 'POST',
+                            headers: { 'Prefer': 'resolution=merge-duplicates' },
+                            body: payload
+                        });
+                    }
                 }
                 showToast(`${orders.length} orderan lokal berhasil diunggah ke Cloud!`, 'success');
                 await syncFromSupabase({ silent: true });
             } catch (err) {
-                showToast(`Gagal unggah ke Cloud: ${err.message}`, 'error');
+                showToast(`Gagal unggah ke Cloud: ${formatFriendlySyncError(err.message)}`, 'error');
             }
         }
 
@@ -3538,8 +3896,8 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         function closeDataModal() { closeModalAnim('dataModal', 'dataModalBox'); }
 
         function openSupabaseModal() {
-            document.getElementById('supaUrlInput').value = isSupabaseConnected() ? supabaseConfig.url : '';
-            document.getElementById('supaKeyInput').value = isSupabaseConnected() ? supabaseConfig.key : '';
+            document.getElementById('supaUrlInput').value = isSupabaseConnected() ? supabaseConfig.url : (DEFAULT_SUPABASE_CONFIG.url || '');
+            document.getElementById('supaKeyInput').value = isSupabaseConnected() ? supabaseConfig.key : (DEFAULT_SUPABASE_CONFIG.key || '');
             updateCloudStatusUI();
             openModalAnim('supabaseModal', 'supabaseModalBox');
         }
@@ -3709,8 +4067,21 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                     saveData();
                     renderAll();
                     showToast('Seluruh data orderan telah dikosongkan.', 'info');
-                    if (isSupabaseConnected() && supabaseClient) {
-                        await supabaseClient.from(SUPABASE_TABLE).delete().gt('id', LOGO_ROW_ID);
+                    if (isSupabaseConnected()) {
+                        try {
+                            if (supabaseClient) {
+                                const { error } = await supabaseClient.from(SUPABASE_TABLE).delete().gt('id', LOGO_ROW_ID);
+                                if (error) throw new Error(error.message);
+                            } else {
+                                await supabaseRequest(`${SUPABASE_TABLE}?id=gt.${LOGO_ROW_ID}`, { method: 'DELETE' });
+                            }
+                        } catch (e) {
+                            try {
+                                await supabaseRequest(`${SUPABASE_TABLE}?id=gt.${LOGO_ROW_ID}`, { method: 'DELETE' });
+                            } catch (e2) {
+                                showToast('Data lokal kosong, gagal mengosongkan Cloud.', 'warning');
+                            }
+                        }
                     }
                 }
             });
@@ -3861,9 +4232,22 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             handleResponsiveLayout();
             renderAll();
 
+            // Pastikan Splash Screen maksimal tampil singkat agar aplikasi terasa instan
+            const splashTimer = setTimeout(() => hideSplashScreen(), 1500);
+
             if (isSupabaseConnected()) {
+                const splashStatus = document.getElementById('splashStatusText');
+                if (splashStatus) splashStatus.textContent = 'Menyinkronkan data Maira Cake...';
                 startAutoSyncListeners();
-                await syncFromSupabase({ silent: true });
+                const ok = await syncFromSupabase({ silent: true });
+                clearTimeout(splashTimer);
+                hideSplashScreen();
+                if (!ok) {
+                    showToast(`Sync Cloud tertunda: ${formatFriendlySyncError(lastSyncError)}`, 'warning');
+                }
+            } else {
+                clearTimeout(splashTimer);
+                setTimeout(() => hideSplashScreen(), 550);
             }
         });
     </script>
