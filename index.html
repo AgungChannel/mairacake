@@ -1188,7 +1188,9 @@
                     <button type="button" onclick="copySupabaseSql()"
                         class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-950 dark:text-red-300 transition active:scale-95">
                         Salin SQL
-                <textarea id="supaSqlCode" readonly rows="12"
+                    </button>
+                </div>
+                <textarea id="supaSqlCode" readonly rows="15"
                     class="w-full p-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none resize-none">create table if not exists public.mairacake_orders (
   id bigint primary key,
   date date not null,
@@ -1204,9 +1206,12 @@
 );
 alter table public.mairacake_orders add column if not exists payment_status text default 'Lunas';
 alter table public.mairacake_orders add column if not exists paid_amount bigint not null default 0;
+grant usage on schema public to anon, authenticated;
+grant all privileges on table public.mairacake_orders to anon, authenticated;
 alter table public.mairacake_orders enable row level security;
 drop policy if exists "Akses penuh Maira Cake" on public.mairacake_orders;
-create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using (true) with check (true);</textarea>
+create policy "Akses penuh Maira Cake" on public.mairacake_orders as permissive for all to public using (true) with check (true);
+notify pgrst, 'reload schema';</textarea>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     Buka <b>supabase.com</b> &rarr; jalankan SQL di atas di <b>SQL Editor</b> &rarr; salin <b>Project URL</b> &amp; <b>Anon/Publishable Key</b> dari <b>Project Settings &rarr; API</b>.
                 </p>
@@ -3472,13 +3477,13 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             const msg = String(rawMsg || 'Gagal terhubung');
             const lower = msg.toLowerCase();
             if (lower.includes('could not find the table') || lower.includes('does not exist') || lower.includes('42p01')) {
-                return 'Tabel mairacake_orders belum dibuat. Jalankan SQL di menu Cloud -> SQL Editor Supabase.';
+                return `Tabel mairacake_orders belum dibuat. Jalankan SQL di menu Cloud -> SQL Editor Supabase. (${msg})`;
             }
             if (lower.includes('payment_status') || lower.includes('paid_amount') || lower.includes('column')) {
-                return 'Kolom DP belum ada di tabel Supabase. Jalankan ulang SQL di menu Cloud -> SQL Editor.';
+                return `Kolom DP belum ada di tabel Supabase. Jalankan ulang SQL di menu Cloud -> SQL Editor. (${msg})`;
             }
             if (lower.includes('row-level security') || lower.includes('permission denied') || lower.includes('42501')) {
-                return 'Izin RLS Supabase memblokir akses. Jalankan policy SQL di menu Cloud.';
+                return `Izin akses / RLS Supabase memblokir tabel. Jalankan ulang SQL lengkap (GRANT + Policy) di SQL Editor Supabase. (${msg})`;
             }
             return msg;
         }
@@ -3801,7 +3806,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 supabaseConfig = prev;
                 initSupabaseClient();
                 updateCloudStatusUI();
-                showToast(`Gagal terhubung: ${lastSyncError || 'Pastikan tabel SQL sudah dibuat.'}`, 'error');
+                showToast(`Gagal terhubung: ${formatFriendlySyncError(lastSyncError)}`, 'error');
             }
         }
 
@@ -3811,9 +3816,13 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
         async function uploadLocalToSupabase() {
             if (!isSupabaseConnected()) return;
+            const savedLogo = localStorage.getItem(LOGO_KEY);
+            if (!orders.length && !savedLogo) {
+                showToast('Tidak ada data lokal untuk diunggah.', 'info');
+                return;
+            }
             try {
                 const payload = orders.map(mapRowToSupabase);
-                const savedLogo = localStorage.getItem(LOGO_KEY);
                 if (savedLogo && savedLogo.startsWith('data:image/')) {
                     payload.push({
                         id: LOGO_ROW_ID,
@@ -3828,30 +3837,28 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                         note: savedLogo
                     });
                 }
-                if (payload.length) {
-                    if (supabaseClient) {
-                        try {
-                            const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(payload, { onConflict: 'id' });
-                            if (error) throw new Error(error.message);
-                        } catch (sdkErr) {
-                            await supabaseRequest(SUPABASE_TABLE, {
-                                method: 'POST',
-                                headers: { 'Prefer': 'resolution=merge-duplicates' },
-                                body: payload
-                            });
-                        }
-                    } else {
+                if (supabaseClient) {
+                    try {
+                        const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(payload, { onConflict: 'id' });
+                        if (error) throw new Error(error.message);
+                    } catch (sdkErr) {
                         await supabaseRequest(SUPABASE_TABLE, {
                             method: 'POST',
                             headers: { 'Prefer': 'resolution=merge-duplicates' },
                             body: payload
                         });
                     }
+                } else {
+                    await supabaseRequest(SUPABASE_TABLE, {
+                        method: 'POST',
+                        headers: { 'Prefer': 'resolution=merge-duplicates' },
+                        body: payload
+                    });
                 }
-                showToast(`${orders.length} orderan lokal berhasil diunggah ke Cloud!`, 'success');
+                showToast(`${orders.length} orderan${savedLogo ? ' & logo' : ''} berhasil diunggah ke Cloud!`, 'success');
                 await syncFromSupabase({ silent: true });
             } catch (err) {
-                showToast(`Gagal unggah ke Cloud: ${formatFriendlySyncError(err.message)}`, 'error');
+                showToast(`Gagal mengunggah ke Cloud: ${formatFriendlySyncError(err.message)}`, 'error');
             }
         }
 
@@ -3859,7 +3866,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             openModernMsgBox({
                 type: 'danger',
                 title: 'Putuskan Sinkronisasi Cloud?',
-                text: 'Aplikasi akan kembali ke mode Penyimpanan Lokal. Data di Supabase tidak akan terhapus.',
+                text: 'Aplikasi akan kembali menggunakan penyimpanan lokal perangkat ini saja. Data yang sudah tersimpan di Supabase tidak akan terhapus.',
                 confirmText: 'Ya, Putuskan',
                 onConfirm: () => {
                     supabaseConfig = null;
@@ -3874,34 +3881,57 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
         function copyAutoConnectLink() {
             if (!isSupabaseConnected()) return;
-            const payload = btoa(JSON.stringify({ url: supabaseConfig.url, key: supabaseConfig.key }));
-            const link = `${location.origin}${location.pathname}#supa=${encodeURIComponent(payload)}`;
-            const ok = copyTextFallback(link);
-            showToast(ok ? 'Link Auto-Connect disalin! Buka di Chrome HP Anda.' : 'Gagal menyalin link.', ok ? 'success' : 'error');
+            try {
+                const payload = btoa(JSON.stringify({
+                    url: supabaseConfig.url,
+                    key: supabaseConfig.key
+                }));
+                const baseUrl = `${location.origin}${location.pathname}`;
+                const link = `${baseUrl}#supa=${encodeURIComponent(payload)}`;
+                const copied = copyTextFallback(link);
+                showToast(copied ? 'Link Auto-Connect disalin! Buka di Chrome HP Anda.' : 'Gagal menyalin link.', copied ? 'success' : 'error');
+            } catch (err) {
+                showToast('Gagal membuat link Auto-Connect.', 'error');
+            }
         }
 
         function copySupabaseSql() {
             const sqlEl = document.getElementById('supaSqlCode');
             if (!sqlEl) return;
             const ok = copyTextFallback(sqlEl.value);
-            showToast(ok ? 'Kode SQL berhasil disalin!' : 'Gagal menyalin SQL.', ok ? 'success' : 'error');
+            showToast(ok ? 'Kode SQL berhasil disalin! Tempel & jalankan di SQL Editor Supabase.' : 'Gagal menyalin SQL.', ok ? 'success' : 'error');
         }
 
         /**
          * =====================================================================
-         * MODAL PENGATURAN DATA, PWA & SAMPLE DATA
+         * MODAL PENGATURAN DATA, SUPABASE & INSTALL PWA
          * =====================================================================
          */
-        function openDataModal() { openModalAnim('dataModal', 'dataModalBox'); }
-        function closeDataModal() { closeModalAnim('dataModal', 'dataModalBox'); }
+        function openDataModal() {
+            openModalAnim('dataModal', 'dataModalBox');
+        }
+
+        function closeDataModal() {
+            closeModalAnim('dataModal', 'dataModalBox');
+        }
 
         function openSupabaseModal() {
-            document.getElementById('supaUrlInput').value = isSupabaseConnected() ? supabaseConfig.url : (DEFAULT_SUPABASE_CONFIG.url || '');
-            document.getElementById('supaKeyInput').value = isSupabaseConnected() ? supabaseConfig.key : (DEFAULT_SUPABASE_CONFIG.key || '');
+            const urlInput = document.getElementById('supaUrlInput');
+            const keyInput = document.getElementById('supaKeyInput');
+            if (isSupabaseConnected()) {
+                urlInput.value = supabaseConfig.url;
+                keyInput.value = supabaseConfig.key;
+            } else {
+                urlInput.value = DEFAULT_SUPABASE_CONFIG.url || '';
+                keyInput.value = DEFAULT_SUPABASE_CONFIG.key || '';
+            }
             updateCloudStatusUI();
             openModalAnim('supabaseModal', 'supabaseModalBox');
         }
-        function closeSupabaseModal() { closeModalAnim('supabaseModal', 'supabaseModalBox'); }
+
+        function closeSupabaseModal() {
+            closeModalAnim('supabaseModal', 'supabaseModalBox');
+        }
 
         async function openPwaInstallModal() {
             const badge = document.getElementById('pwaEnvBadge');
@@ -3911,32 +3941,46 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
             if (badge) {
                 if (isStandalone) {
-                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold';
-                    badge.textContent = 'Maira Cake sudah terpasang dalam mode Aplikasi Layar Penuh (PWA)!';
+                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold leading-relaxed';
+                    badge.textContent = 'Maira Cake sudah terpasang dan berjalan dalam mode Aplikasi Layar Penuh (PWA)!';
                 } else if (deferredPwaPrompt) {
-                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold';
-                    badge.textContent = 'Chrome mendeteksi aplikasi siap diinstal! Tekan tombol di bawah.';
+                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold leading-relaxed';
+                    badge.textContent = 'Chrome mendeteksi aplikasi siap diinstal! Tekan tombol di bawah untuk memasang Maira Cake.';
+                } else if (isHttps) {
+                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-xs font-semibold leading-relaxed';
+                    badge.textContent = 'Halaman sudah HTTPS. Ketuk menu titik tiga Chrome (⋮) → Install aplikasi / Tambahkan ke layar utama.';
                 } else {
-                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold';
-                    badge.textContent = isHttps
-                        ? 'Halaman sudah HTTPS. Unggah manifest.json, icon-512.png, & sw.js agar muncul tombol Install di Chrome HP.'
-                        : 'Buka lewat alamat HTTPS (Vercel/Netlify) untuk menginstal di Chrome HP.';
+                    badge.className = 'mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-semibold leading-relaxed';
+                    badge.textContent = 'Saat ini dibuka lewat file lokal / Preview. Untuk install di Chrome HP, buka lewat alamat HTTPS (Vercel/Netlify).';
                 }
             }
-            if (installBtn) installBtn.classList.toggle('hidden', !deferredPwaPrompt || isStandalone);
+
+            if (installBtn) {
+                installBtn.classList.toggle('hidden', !deferredPwaPrompt || isStandalone);
+            }
 
             openModalAnim('pwaInstallModal', 'pwaInstallBox');
             await checkPwaReadiness();
         }
-        function closePwaInstallModal() { closeModalAnim('pwaInstallModal', 'pwaInstallBox'); }
+
+        function closePwaInstallModal() {
+            closeModalAnim('pwaInstallModal', 'pwaInstallBox');
+        }
 
         async function triggerPwaInstall() {
-            if (!deferredPwaPrompt) return;
-            deferredPwaPrompt.prompt();
-            const choice = await deferredPwaPrompt.userChoice;
-            if (choice && choice.outcome === 'accepted') {
-                showToast('Maira Cake sedang dipasang ke layar utama!', 'success');
-                closePwaInstallModal();
+            if (!deferredPwaPrompt) {
+                showToast('Gunakan menu titik tiga Chrome (⋮) → Install aplikasi / Tambahkan ke layar utama.', 'info');
+                return;
+            }
+            try {
+                deferredPwaPrompt.prompt();
+                const choice = await deferredPwaPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    showToast('Maira Cake sedang dipasang ke layar utama!', 'success');
+                    closePwaInstallModal();
+                }
+            } catch (e) {
+                showToast('Silakan install lewat menu titik tiga Chrome (⋮).', 'info');
             }
             deferredPwaPrompt = null;
         }
@@ -3944,20 +3988,31 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         async function checkPwaReadiness() {
             const container = document.getElementById('pwaCheckItems');
             if (!container) return;
+
             const isHttps = location.protocol === 'https:' || location.hostname === 'localhost';
             const checkUrl = async (url) => {
                 if (!isHttps) return false;
-                try { const r = await fetch(url, { cache: 'no-store' }); return r.ok; } catch (e) { return false; }
+                try {
+                    const r = await fetch(url, { cache: 'no-store' });
+                    return r.ok;
+                } catch (e) {
+                    return false;
+                }
             };
+
             const [hasManifest, hasIcon, hasSw] = await Promise.all([
-                checkUrl('./manifest.json'), checkUrl('./icon-512.png'), checkUrl('./sw.js')
+                checkUrl('./manifest.json'),
+                checkUrl('./icon-512.png'),
+                checkUrl('./sw.js')
             ]);
+
             const row = (ok, label, hint) => `
                 <div class="flex items-center justify-between gap-2">
                     <span>${ok ? '✅' : '❌'} ${label}</span>
                     <span class="font-semibold ${ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${ok ? 'Siap' : hint}</span>
                 </div>
             `;
+
             container.innerHTML = [
                 row(isHttps, 'Koneksi HTTPS', 'Wajib HTTPS'),
                 row(hasManifest, 'File manifest.json', 'Belum di-upload'),
@@ -3970,14 +4025,18 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             try {
                 if ('serviceWorker' in navigator) {
                     const regs = await navigator.serviceWorker.getRegistrations();
-                    for (const reg of regs) await reg.unregister();
+                    for (const reg of regs) {
+                        await reg.unregister();
+                    }
                 }
                 if ('caches' in window) {
                     const keys = await caches.keys();
-                    for (const k of keys) await caches.delete(k);
+                    for (const k of keys) {
+                        await caches.delete(k);
+                    }
                 }
-                showToast('Cache dibersihkan! Memuat ulang...', 'success');
-                setTimeout(() => location.reload(), 800);
+                showToast('Cache & Service Worker lama dibersihkan! Memuat ulang...', 'success');
+                setTimeout(() => location.reload(), 900);
             } catch (e) {
                 location.reload();
             }
@@ -3986,14 +4045,17 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         async function downloadAppIconPng() {
             const savedLogo = localStorage.getItem(LOGO_KEY) || currentLogoDataUrl || '';
             const pngDataUrl = await renderAppIconPng(savedLogo, 512);
-            if (!pngDataUrl) return;
+            if (!pngDataUrl) {
+                showToast('Gagal membuat file icon-512.png.', 'error');
+                return;
+            }
             const a = document.createElement('a');
             a.href = pngDataUrl;
             a.download = 'icon-512.png';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            showToast('icon-512.png berhasil diunduh!', 'success');
+            showToast('icon-512.png diunduh! Upload sejajar dengan index.html.', 'success');
         }
 
         function downloadManifestFile() {
@@ -4005,7 +4067,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 start_url: '/',
                 scope: '/',
                 display: 'standalone',
-                background_color: '#0f172a',
+                background_color: '#7f1d1d',
                 theme_color: '#b91c1c',
                 icons: [
                     { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -4021,11 +4083,11 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast('manifest.json berhasil diunduh!', 'success');
+            showToast('manifest.json diunduh! Upload sejajar dengan index.html.', 'success');
         }
 
         function downloadServiceWorkerFile() {
-            const swCode = `const CACHE_NAME = 'mairacake-pwa-v1';\nself.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET' || (e.request.url || '').includes('supabase.co')) return;\n  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));\n});\n`;
+            const swCode = `const CACHE_NAME = 'mairacake-pwa-v2';\n\nself.addEventListener('install', () => {\n  self.skipWaiting();\n});\n\nself.addEventListener('activate', (event) => {\n  event.waitUntil(\n    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))\n      .then(() => self.clients.claim())\n  );\n});\n\nself.addEventListener('fetch', (event) => {\n  if (event.request.method !== 'GET') return;\n  const url = event.request.url || '';\n  if (url.includes('supabase.co')) return;\n  event.respondWith(\n    fetch(event.request).catch(() => caches.match(event.request))\n  );\n});\n`;
             const blob = new Blob([swCode], { type: 'application/javascript' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -4035,7 +4097,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast('sw.js berhasil diunduh!', 'success');
+            showToast('File sw.js berhasil diunduh! Upload sejajar dengan index.html.', 'success');
         }
 
         function confirmLoadSampleData() {
@@ -4043,7 +4105,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             openModernMsgBox({
                 type: 'info',
                 title: 'Tambahkan Data Contoh Orderan?',
-                text: 'Simulasi orderan Kue Brownis, Kue Ulang Tahun, Kue Bolu Berkatan, dan Snack akan ditambahkan agar Anda bisa mencoba semua fitur rekap.',
+                text: 'Simulasi beberapa orderan Kue Brownis, Kue Ulang Tahun, Kue Bolu Berkatan (DP & Lunas), serta Snack akan ditambahkan agar Anda dapat mencoba semua tampilan rekap.',
                 confirmText: 'Ya, Muat Contoh',
                 onConfirm: async () => {
                     const samples = generateSampleData();
@@ -4051,6 +4113,21 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                     saveData();
                     renderAll();
                     showToast(`${samples.length} data contoh orderan berhasil ditambahkan!`, 'success');
+                    if (isSupabaseConnected()) {
+                        try {
+                            const rows = samples.map(mapRowToSupabase);
+                            if (supabaseClient) {
+                                const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert(rows, { onConflict: 'id' });
+                                if (error) throw new Error(error.message);
+                            } else {
+                                await supabaseRequest(SUPABASE_TABLE, {
+                                    method: 'POST',
+                                    headers: { 'Prefer': 'resolution=merge-duplicates' },
+                                    body: rows
+                                });
+                            }
+                        } catch (e) {}
+                    }
                 }
             });
         }
@@ -4060,7 +4137,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
             openModernMsgBox({
                 type: 'danger',
                 title: 'Hapus Semua Data Orderan?',
-                text: 'Seluruh riwayat pemasukan orderan kue akan dikosongkan permanen. Pastikan Anda sudah mengunduh backup Excel terlebih dahulu.',
+                text: 'Seluruh riwayat pemasukan orderan kue akan dikosongkan permanen (termasuk di Cloud jika sedang terhubung). Pastikan Anda sudah mengunduh backup Excel terlebih dahulu.',
                 confirmText: 'Ya, Hapus Semua',
                 onConfirm: async () => {
                     orders = [];
@@ -4076,11 +4153,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                                 await supabaseRequest(`${SUPABASE_TABLE}?id=gt.${LOGO_ROW_ID}`, { method: 'DELETE' });
                             }
                         } catch (e) {
-                            try {
-                                await supabaseRequest(`${SUPABASE_TABLE}?id=gt.${LOGO_ROW_ID}`, { method: 'DELETE' });
-                            } catch (e2) {
-                                showToast('Data lokal kosong, gagal mengosongkan Cloud.', 'warning');
-                            }
+                            showToast('Data lokal kosong, gagal mengosongkan Cloud.', 'warning');
                         }
                     }
                 }
@@ -4089,7 +4162,7 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
 
         /**
          * =====================================================================
-         * MODERN MESSAGE BOX & TOAST NOTIFICATIONS
+         * MODERN MESSAGE BOX & TOAST NOTIFICATIONS (TANPA ALERT/CONFIRM BAWAAN)
          * =====================================================================
          */
         function openModalAnim(overlayId, boxId) {
@@ -4189,14 +4262,17 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
                 toast.classList.remove('translate-y-0', 'opacity-100');
                 toast.classList.add('-translate-y-2', 'opacity-0');
                 setTimeout(() => toast.remove(), 300);
-            }, 3400);
+            }, 3600);
         }
 
         /**
          * =====================================================================
-         * INISIALISASI APLIKASI
+         * INISIALISASI APLIKASI & FAILSAFE SPLASH SCREEN
          * =====================================================================
          */
+        // Failsafe mutlak: pastikan splash screen selalu tertutup maksimal 2.2 detik meski koneksi lambat
+        setTimeout(hideSplashScreen, 2200);
+
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPwaPrompt = e;
@@ -4212,42 +4288,42 @@ create policy "Akses penuh Maira Cake" on public.mairacake_orders for all using 
         window.addEventListener('resize', handleResponsiveLayout);
 
         document.addEventListener('DOMContentLoaded', async () => {
-            initTheme();
-            initAppLogo();
-            registerPwaServiceWorker();
-            loadSupabaseConfig();
-            updateCloudStatusUI();
-            loadLocalData();
+            try {
+                initTheme();
+                initAppLogo();
+                registerPwaServiceWorker();
+                loadSupabaseConfig();
+                updateCloudStatusUI();
+                loadLocalData();
 
-            const inputDate = document.getElementById('inputDate');
-            if (inputDate) {
-                inputDate.value = getTodayIso();
-                updateSelectedDayPreview();
+                // Set tanggal awal ke hari ini
+                const inputDate = document.getElementById('inputDate');
+                if (inputDate) {
+                    inputDate.value = getTodayIso();
+                    updateSelectedDayPreview();
+                }
+
+                renderCategorySelector();
+                populateCategoryDropdowns();
+                selectCategory(categories[0]?.name || 'Kue Brownis');
+                renderPresetChips();
+                switchTab('ringkasan');
+                handleResponsiveLayout();
+                renderAll();
+            } catch (err) {
+                console.error('Init error:', err);
+            } finally {
+                // Tutup splash screen dengan transisi halus segera setelah UI lokal siap
+                setTimeout(hideSplashScreen, 450);
             }
 
-            renderCategorySelector();
-            selectCategory(selectedCategory);
-            renderPresetChips();
-            switchTab('ringkasan');
-            handleResponsiveLayout();
-            renderAll();
-
-            // Pastikan Splash Screen maksimal tampil singkat agar aplikasi terasa instan
-            const splashTimer = setTimeout(() => hideSplashScreen(), 1500);
-
+            // Sinkronisasi Cloud berjalan di latar belakang agar tidak pernah menahan layar loading
             if (isSupabaseConnected()) {
-                const splashStatus = document.getElementById('splashStatusText');
-                if (splashStatus) splashStatus.textContent = 'Menyinkronkan data Maira Cake...';
                 startAutoSyncListeners();
                 const ok = await syncFromSupabase({ silent: true });
-                clearTimeout(splashTimer);
-                hideSplashScreen();
                 if (!ok) {
                     showToast(`Sync Cloud tertunda: ${formatFriendlySyncError(lastSyncError)}`, 'warning');
                 }
-            } else {
-                clearTimeout(splashTimer);
-                setTimeout(() => hideSplashScreen(), 550);
             }
         });
     </script>
