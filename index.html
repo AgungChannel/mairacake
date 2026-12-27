@@ -888,9 +888,12 @@
 
       <div id="nota-content" class="p-5 overflow-y-auto flex-1"></div>
 
+      <div id="nota-wa-helper" class="hidden mx-4 mb-2 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-2 no-print"></div>
+
       <div class="p-4 border-t border-stone-100 bg-stone-50 grid grid-cols-2 sm:grid-cols-4 gap-2 no-print">
-        <button type="button" onclick="shareNotaWhatsApp()" class="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5">
-          <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+        <button id="btn-nota-wa" type="button" onclick="shareNotaWhatsApp()" class="py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+          <i id="btn-nota-wa-icon" class="fa-brands fa-whatsapp text-sm"></i>
+          <span id="btn-nota-wa-text">WhatsApp</span>
         </button>
         <button type="button" onclick="copyNotaText()" class="py-2 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5">
           <i class="fa-regular fa-copy"></i> Salin
@@ -1024,6 +1027,9 @@
       editingOrderId: null,
       orderPayStatus: 'Lunas',
       activeNotaOrderId: null,
+      activeNotaImageBlob: null,
+      activeNotaImageFile: null,
+      activeNotaImageOrderId: null,
       activePaymentOrderId: null,
       selectedRecapDate: '',
       selectedRecapMonthYear: new Date().getFullYear(),
@@ -1039,74 +1045,38 @@
     let confirmCallback = null;
 
     /*************************************************************************
-     * 2. HELPER PENYIMPANAN AMAN, TANGGAL (dd-mmm-yyyy) & FORMAT RUPIAH
+     * 2. UTILITAS DASAR (STORAGE AMAN, FORMATTER dd-mmm-yyyy, TOAST & MODAL)
      *************************************************************************/
-    function safeStorageGet(key, fallback = null) {
+    const memoryStorageFallback = {};
+
+    function safeGetStorage(key) {
       try {
-        const val = localStorage.getItem(key);
-        return val === null ? fallback : val;
+        return window.localStorage.getItem(key);
       } catch (e) {
-        return fallback;
+        return Object.prototype.hasOwnProperty.call(memoryStorageFallback, key)
+          ? memoryStorageFallback[key]
+          : null;
       }
     }
 
-    function safeStorageSet(key, val) {
+    function safeSetStorage(key, value) {
       try {
-        localStorage.setItem(key, val);
-        return true;
+        window.localStorage.setItem(key, value);
       } catch (e) {
-        return false;
+        memoryStorageFallback[key] = String(value);
       }
     }
 
-    function safeStorageRemove(key) {
+    function safeRemoveStorage(key) {
       try {
-        localStorage.removeItem(key);
-      } catch (e) {}
-    }
-
-    function formatRupiah(num) {
-      const n = Math.round(Number(num) || 0);
-      return 'Rp ' + n.toLocaleString('id-ID');
-    }
-
-    function getTodayStr() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    }
-
-    function shiftDateStr(dateStr, deltaDays) {
-      const p = (dateStr || getTodayStr()).split('-').map(Number);
-      const d = new Date(p[0], (p[1] || 1) - 1, (p[2] || 1) + deltaDays);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-
-    function formatDateDMY(dateStr) {
-      if (!dateStr) return '-';
-      const p = String(dateStr).split('-').map(Number);
-      if (p.length !== 3 || isNaN(p[0]) || isNaN(p[1]) || isNaN(p[2])) return String(dateStr);
-      return `${String(p[2]).padStart(2, '0')}-${MONTH_SHORT[p[1] - 1] || 'Jan'}-${p[0]}`;
-    }
-
-    function formatDateID(dateStr, includeDay = false) {
-      if (!dateStr) return '-';
-      const p = String(dateStr).split('-').map(Number);
-      if (p.length !== 3 || isNaN(p[0])) return String(dateStr);
-      const base = formatDateDMY(dateStr);
-      if (!includeDay) return base;
-      const d = new Date(p[0], p[1] - 1, p[2]);
-      return `${DAY_NAMES[d.getDay()]}, ${base}`;
-    }
-
-    function updateOrderDateDisplay() {
-      const inp = document.getElementById('inp-date');
-      const disp = document.getElementById('inp-date-display');
-      if (!inp || !disp) return;
-      disp.textContent = inp.value ? formatDateDMY(inp.value) : 'dd-mmm-yyyy';
+        window.localStorage.removeItem(key);
+      } catch (e) {
+        delete memoryStorageFallback[key];
+      }
     }
 
     function escapeHtml(str) {
-      return String(str ?? '')
+      return String(str == null ? '' : str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -1114,92 +1084,272 @@
         .replace(/'/g, '&#39;');
     }
 
-    function genOrderId() {
-      const todayCompact = getTodayStr().replace(/-/g, '');
-      const rand = Math.floor(100 + Math.random() * 900);
-      return `MC-${todayCompact}-${rand}`;
+    function formatRupiah(num) {
+      const n = Math.round(Number(num) || 0);
+      const sign = n < 0 ? '-' : '';
+      return sign + 'Rp ' + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
-    function showToast(msg, type = 'info') {
-      const box = document.getElementById('toast-container');
-      if (!box) return;
-      const styles = {
-        success: 'bg-emerald-600 text-white border-emerald-700',
-        error: 'bg-rose-600 text-white border-rose-700',
-        warning: 'bg-amber-500 text-stone-950 border-amber-600',
-        info: 'bg-stone-800 text-white border-stone-900'
+    function formatRupiahShort(num) {
+      const n = Number(num) || 0;
+      if (Math.abs(n) >= 1000000) return 'Rp ' + (n / 1000000).toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'jt';
+      if (Math.abs(n) >= 1000) return 'Rp ' + Math.round(n / 1000) + 'rb';
+      return 'Rp ' + Math.round(n);
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    // Tanggal hari ini berdasarkan zona waktu lokal perangkat (tanpa geser UTC)
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    // Normalisasi berbagai format tanggal (YYYY-MM-DD, ISO GSheet, dd-mmm-yyyy) -> YYYY-MM-DD
+    function normalizeDateStr(val) {
+      if (!val) return getTodayStr();
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return `${val.getFullYear()}-${pad2(val.getMonth() + 1)}-${pad2(val.getDate())}`;
+      }
+      const s = String(val).trim();
+      const pureIso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (pureIso) return `${pureIso[1]}-${pureIso[2]}-${pureIso[3]}`;
+
+      const fullIso = s.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+      if (fullIso) {
+        const parsed = new Date(s);
+        if (!isNaN(parsed.getTime())) {
+          return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`;
+        }
+        return `${fullIso[1]}-${fullIso[2]}-${fullIso[3]}`;
+      }
+
+      const dmy = s.match(/^(\d{1,2})[-\/\s]([A-Za-z]{3})[-\/\s](\d{4})$/);
+      if (dmy) {
+        const mMap = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
+        const mm = mMap[dmy[2].toLowerCase()];
+        if (mm) return `${dmy[3]}-${pad2(mm)}-${pad2(Number(dmy[1]))}`;
+      }
+
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`;
+      }
+      return getTodayStr();
+    }
+
+    function parseDateParts(dateStr) {
+      const norm = normalizeDateStr(dateStr);
+      const [y, m, d] = norm.split('-').map(Number);
+      return { y, m, d, norm };
+    }
+
+    // Format utama tanggal aplikasi & nota: dd-mmm-yyyy (contoh: 27-Des-2026)
+    function formatDateID(dateStr) {
+      if (!dateStr) return '-';
+      const { y, m, d } = parseDateParts(dateStr);
+      if (!y || !m || !d) return String(dateStr);
+      return `${pad2(d)}-${MONTH_SHORT[m - 1] || 'Jan'}-${y}`;
+    }
+
+    function formatDateLongID(dateStr) {
+      const { y, m, d } = parseDateParts(dateStr);
+      const dt = new Date(y, m - 1, d);
+      const dayName = DAY_NAMES[dt.getDay()] || '';
+      return `${dayName}, ${pad2(d)} ${MONTH_LONG[m - 1] || ''} ${y}`;
+    }
+
+    function getMonthLabel(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '-';
+      const [y, m] = ym.split('-').map(Number);
+      return `${MONTH_LONG[m - 1] || ''} ${y}`;
+    }
+
+    function formatDateTimeShort(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      return `${pad2(d.getDate())}-${MONTH_SHORT[d.getMonth()]}-${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function generateOrderId(dateStr) {
+      const { y, m, d } = parseDateParts(dateStr || getTodayStr());
+      const rand = Math.floor(100 + Math.random() * 900);
+      return `MC-${y}${pad2(m)}${pad2(d)}-${rand}`;
+    }
+
+    function triggerDataUrlDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename || 'download';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 250);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const palette = {
+        success: { bg: 'bg-emerald-600 text-white border-emerald-500', icon: 'fa-circle-check' },
+        error: { bg: 'bg-rose-600 text-white border-rose-500', icon: 'fa-circle-xmark' },
+        warning: { bg: 'bg-amber-500 text-stone-950 border-amber-400', icon: 'fa-triangle-exclamation' },
+        info: { bg: 'bg-stone-900 text-white border-stone-700', icon: 'fa-circle-info' }
       };
-      const icons = {
-        success: 'fa-circle-check',
-        error: 'fa-circle-xmark',
-        warning: 'fa-triangle-exclamation',
-        info: 'fa-circle-info'
-      };
+      const cfg = palette[type] || palette.info;
+
       const el = document.createElement('div');
-      el.className = `toast-item pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-lg text-xs font-bold ${styles[type] || styles.info}`;
-      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span>${escapeHtml(msg)}</span>`;
-      box.appendChild(el);
+      el.className = `toast-item pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-lg text-xs font-bold leading-snug ${cfg.bg}`;
+      el.innerHTML = `
+        <i class="fa-solid ${cfg.icon} mt-0.5 text-sm shrink-0"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
+        <button type="button" class="opacity-75 hover:opacity-100 ml-1 shrink-0" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      `;
+      el.querySelector('button').addEventListener('click', () => el.remove());
+      container.appendChild(el);
+
       setTimeout(() => {
+        el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
         el.style.opacity = '0';
         el.style.transform = 'translateX(12px)';
-        el.style.transition = 'all 0.2s ease';
         setTimeout(() => el.remove(), 220);
-      }, 3200);
+      }, 3600);
     }
 
     function closeModal(id) {
-      const m = document.getElementById(id);
-      if (m) m.classList.add('hidden');
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
     }
 
-    function openConfirmModal(title, message, onOk, okLabel = 'Ya, Lanjutkan', iconClass = 'fa-triangle-exclamation') {
-      document.getElementById('confirm-title').textContent = title;
-      document.getElementById('confirm-message').textContent = message;
-      document.getElementById('confirm-ok-btn').textContent = okLabel;
-      document.getElementById('confirm-icon').className = `fa-solid ${iconClass}`;
-      confirmCallback = onOk;
+    function openConfirmModal(title, message, onConfirm, okText = 'Ya, Lanjutkan', iconClass = 'fa-triangle-exclamation') {
+      document.getElementById('confirm-title').textContent = title || 'Konfirmasi';
+      document.getElementById('confirm-message').textContent = message || '';
+      document.getElementById('confirm-ok-btn').textContent = okText;
+      const ic = document.getElementById('confirm-icon');
+      if (ic) ic.className = `fa-solid ${iconClass}`;
+      confirmCallback = onConfirm;
       document.getElementById('modal-confirm').classList.remove('hidden');
     }
 
     /*************************************************************************
-     * 3. MANAJEMEN LOGO, FAVICON & GENERATOR IKON PWA
+     * 3. KATALOG DEFAULT, DATA CONTOH & LOGO APLIKASI / FAVICON PWA
      *************************************************************************/
+    function getDefaultCatalog() {
+      return [
+        { id: 'CAT-1', name: 'Kue Bolu Topping Coklat', unit: 'Dus', price: 50000 },
+        { id: 'CAT-2', name: 'Kue Bolu Marmer', unit: 'Dus', price: 65000 },
+        { id: 'CAT-3', name: 'Bolu Potong Topping Coklat Keju', unit: 'Dus', price: 65000 },
+        { id: 'CAT-4', name: 'Bolu Jadul Meses Keju', unit: 'Dus', price: 55000 },
+        { id: 'CAT-5', name: 'Bolu Gulung / Roll Tart', unit: 'Dus', price: 60000 },
+        { id: 'CAT-6', name: 'Brownies Panggang Almond', unit: 'Dus', price: 70000 }
+      ];
+    }
+
+    function addDaysFromToday(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function getSeedOrders() {
+      const today = getTodayStr();
+      const d1 = addDaysFromToday(-1);
+      const d2 = addDaysFromToday(-3);
+      const d3 = addDaysFromToday(-5);
+      return [
+        normalizeOrder({
+          id: generateOrderId(today).replace(/-\d+$/, '-101'),
+          date: today,
+          customerName: 'Mbak Sri',
+          notes: 'Ambil pagi jam 08.00',
+          items: [
+            { name: 'Kue Bolu Topping Coklat', qty: 2, unit: 'Dus', price: 50000 },
+            { name: 'Kue Bolu Marmer', qty: 2, unit: 'Dus', price: 65000 }
+          ],
+          status: 'DP',
+          dpAmount: 100000
+        }),
+        normalizeOrder({
+          id: generateOrderId(d1).replace(/-\d+$/, '-102'),
+          date: d1,
+          customerName: 'Bu Rina',
+          notes: 'Pengajian rutin',
+          items: [
+            { name: 'Bolu Potong Topping Coklat Keju', qty: 3, unit: 'Dus', price: 65000 }
+          ],
+          status: 'Lunas',
+          dpAmount: 195000
+        }),
+        normalizeOrder({
+          id: generateOrderId(d2).replace(/-\d+$/, '-103'),
+          date: d2,
+          customerName: 'Mbak Dewi',
+          notes: '',
+          items: [
+            { name: 'Kue Bolu Marmer', qty: 1, unit: 'Dus', price: 65000 },
+            { name: 'Brownies Panggang Almond', qty: 1, unit: 'Dus', price: 70000 }
+          ],
+          status: 'Belum Bayar',
+          dpAmount: 0
+        }),
+        normalizeOrder({
+          id: generateOrderId(d3).replace(/-\d+$/, '-104'),
+          date: d3,
+          customerName: 'Mas Budi',
+          notes: 'Acara arisan RT',
+          items: [
+            { name: 'Kue Bolu Topping Coklat', qty: 4, unit: 'Dus', price: 50000 }
+          ],
+          status: 'Lunas',
+          dpAmount: 200000
+        })
+      ];
+    }
+
     function applyBrandLogo(src) {
       state.activeLogoSrc = src || DEFAULT_LOGO_DATA_URI;
-      document.querySelectorAll('img.brand-logo').forEach((img) => {
-        img.onerror = () => { img.onerror = null; img.src = DEFAULT_LOGO_DATA_URI; };
+      document.querySelectorAll('.brand-logo').forEach((img) => {
         img.src = state.activeLogoSrc;
+        img.onerror = () => {
+          if (img.src !== DEFAULT_LOGO_DATA_URI) img.src = DEFAULT_LOGO_DATA_URI;
+        };
       });
       const fav = document.getElementById('favicon-link');
       if (fav) {
         fav.type = state.activeLogoSrc.startsWith('data:image/svg') ? 'image/svg+xml' : 'image/png';
         fav.href = state.activeLogoSrc;
       }
-      const touch = document.getElementById('apple-touch-icon');
-      if (touch) touch.href = state.activeLogoSrc;
+      const apple = document.getElementById('apple-touch-icon');
+      if (apple) apple.href = state.activeLogoSrc;
     }
 
     function initBrandLogo() {
-      const custom = safeStorageGet(STORAGE_KEYS.CUSTOM_LOGO, '');
-      if (custom) {
-        applyBrandLogo(custom);
+      const saved = safeGetStorage(STORAGE_KEYS.CUSTOM_LOGO);
+      if (saved) {
+        applyBrandLogo(saved);
         return;
       }
       applyBrandLogo(DEFAULT_LOGO_DATA_URI);
 
-      // Saat di-deploy ke GitHub/Vercel dengan file logo.png, otomatis gunakan logo.png
-      if (location.protocol === 'http:' || location.protocol === 'https:') {
-        try {
+      // Saat di-deploy ke GitHub/Vercel dengan file logo.png, otomatis pakai logo asli
+      try {
+        const isHosted = (location.protocol === 'https:' || location.protocol === 'http:') &&
+          !location.hostname.includes('usercontent') &&
+          location.protocol !== 'blob:';
+        if (isHosted) {
           const probe = new Image();
           probe.onload = () => {
-            if (!safeStorageGet(STORAGE_KEYS.CUSTOM_LOGO, '')) {
-              applyBrandLogo('./logo.png');
-            }
+            if (!safeGetStorage(STORAGE_KEYS.CUSTOM_LOGO)) applyBrandLogo('./logo.png');
           };
-          probe.onerror = () => {};
           probe.src = './logo.png';
-        } catch (e) {}
-      }
+        }
+      } catch (e) {}
     }
 
     function handleLogoUpload(ev) {
@@ -1207,381 +1357,344 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const result = e.target.result;
-        if (!safeStorageSet(STORAGE_KEYS.CUSTOM_LOGO, result)) {
-          showToast('Ukuran gambar terlalu besar untuk disimpan di browser.', 'warning');
+        const dataUrl = e.target.result;
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          safeSetStorage(STORAGE_KEYS.CUSTOM_LOGO, dataUrl);
+          applyBrandLogo(dataUrl);
+          showToast('Logo Maira Cake berhasil diperbarui & jadi ikon tab browser!', 'success');
         }
-        applyBrandLogo(result);
-        showToast('Logo Maira Cake berhasil dipasang!', 'success');
       };
       reader.readAsDataURL(file);
     }
 
     function resetCustomLogo() {
-      safeStorageRemove(STORAGE_KEYS.CUSTOM_LOGO);
-      applyBrandLogo(DEFAULT_LOGO_DATA_URI);
+      safeRemoveStorage(STORAGE_KEYS.CUSTOM_LOGO);
+      initBrandLogo();
       showToast('Logo dikembalikan ke bawaan.', 'info');
     }
 
-    function triggerDataUrlDownload(dataUrl, filename) {
-      const a = document.createElement('a');
-      a.href = dataUrl;
-      a.download = filename;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => a.remove(), 1200);
-    }
-
-    function downloadSquarePwaIcon(size, filename) {
+    async function downloadSquarePwaIcon(size, filename) {
       try {
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext('2d');
 
-        // Background merah khas Maira Cake dengan sudut membulat lembut
-        const r = Math.round(size * 0.16);
-        ctx.fillStyle = '#B31B0E';
-        ctx.beginPath();
-        ctx.moveTo(r, 0);
-        ctx.lineTo(size - r, 0);
-        ctx.quadraticCurveTo(size, 0, size, r);
-        ctx.lineTo(size, size - r);
-        ctx.quadraticCurveTo(size, size, size - r, size);
-        ctx.lineTo(r, size);
-        ctx.quadraticCurveTo(0, size, 0, size - r);
-        ctx.lineTo(0, r);
-        ctx.quadraticCurveTo(0, 0, r, 0);
-        ctx.closePath();
-        ctx.fill();
+        // Background putih bersih dengan aksen sudut membulat lembut
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, size, size);
 
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          const pad = size * 0.08;
-          const maxW = size - pad * 2;
-          const maxH = size - pad * 2;
-          const ratio = Math.min(maxW / (img.width || 1), maxH / (img.height || 1));
-          const dw = (img.width || maxW) * ratio;
-          const dh = (img.height || maxH) * ratio;
-          ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
-          triggerDataUrlDownload(canvas.toDataURL('image/png'), filename);
-          showToast(`${filename} (${size}×${size}) berhasil diunduh!`, 'success');
-        };
-        img.onerror = () => showToast('Gagal memuat logo. Coba unggah Maira Cake.png terlebih dahulu.', 'error');
-        img.src = state.activeLogoSrc;
+        const img = await loadLogoImageForCanvas(state.activeLogoSrc);
+        const pad = Math.round(size * 0.08);
+        const avail = size - pad * 2;
+        if (img && img.width > 0 && img.height > 0) {
+          const ratio = Math.min(avail / img.width, avail / img.height);
+          const w = img.width * ratio;
+          const h = img.height * ratio;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        } else {
+          drawFallbackLogoOnCanvas(ctx, size / 2, size / 2, avail, avail * 0.65);
+        }
+
+        const blob = await canvasToBlobSafe(canvas);
+        if (!blob) throw new Error('Gagal membuat file ikon');
+        downloadBlobFile(blob, filename || `icon-${size}.png`);
+        showToast(`Ikon ${filename} (${size}×${size}) berhasil diunduh!`, 'success');
       } catch (err) {
-        showToast('Gagal membuat ikon: ' + err.message, 'error');
+        showToast('Gagal membuat ikon PWA: ' + err.message, 'error');
       }
     }
 
     /*************************************************************************
-     * 4. DATA CONTOH & PENYIMPANAN LOKAL
+     * 4. NORMALISASI DATA, PENYIMPANAN LOKAL & ANTREAN OFFLINE
      *************************************************************************/
-    function getDefaultCatalog() {
-      return [
-        { id: 'CAT-1', name: 'Kue Bolu Topping Coklat', unit: 'Dus', price: 50000 },
-        { id: 'CAT-2', name: 'Kue Bolu Marmer', unit: 'Dus', price: 65000 },
-        { id: 'CAT-3', name: 'Brownies Panggang', unit: 'Box', price: 55000 },
-        { id: 'CAT-4', name: 'Bolu Pandan Keju', unit: 'Dus', price: 55000 },
-        { id: 'CAT-5', name: 'Lapis Surabaya', unit: 'Loyang', price: 95000 }
-      ];
-    }
+    function normalizeOrder(raw) {
+      const itemsSrc = Array.isArray(raw && raw.items)
+        ? raw.items
+        : (typeof (raw && raw.itemsJson) === 'string'
+            ? (() => { try { return JSON.parse(raw.itemsJson); } catch (e) { return []; } })()
+            : []);
 
-    function getSeedOrders() {
-      const today = getTodayStr();
-      const yday = shiftDateStr(today, -1);
-      const d3 = shiftDateStr(today, -3);
-      return [
-        {
-          id: 'MC-DEMO-001',
-          date: today,
-          customerName: 'Mbak Sri',
-          phone: '',
-          pickupDate: '',
-          items: [
-            { name: 'Kue Bolu Topping Coklat', qty: 2, unit: 'Dus', price: 50000 },
-            { name: 'Kue Bolu Marmer', qty: 2, unit: 'Dus', price: 65000 }
-          ],
-          totalQty: 4,
-          total: 230000,
-          status: 'DP',
-          dpAmount: 100000,
-          remaining: 130000,
-          notes: 'Contoh orderan',
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: 'MC-DEMO-002',
-          date: yday,
-          customerName: 'Bu Rina',
-          phone: '',
-          pickupDate: '',
-          items: [
-            { name: 'Brownies Panggang', qty: 3, unit: 'Box', price: 55000 }
-          ],
-          totalQty: 3,
-          total: 165000,
-          status: 'Lunas',
-          dpAmount: 165000,
-          remaining: 0,
-          notes: '',
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: 'MC-DEMO-003',
-          date: d3,
-          customerName: 'Mbak Dewi',
-          phone: '',
-          pickupDate: '',
-          items: [
-            { name: 'Lapis Surabaya', qty: 1, unit: 'Loyang', price: 95000 },
-            { name: 'Bolu Pandan Keju', qty: 2, unit: 'Dus', price: 55000 }
-          ],
-          totalQty: 3,
-          total: 205000,
-          status: 'Belum Bayar',
-          dpAmount: 0,
-          remaining: 205000,
-          notes: 'Ambil sore',
-          updatedAt: new Date().toISOString()
-        }
-      ];
-    }
+      const items = itemsSrc
+        .map((it) => ({
+          name: String(it.name || it.itemName || '').trim(),
+          qty: Math.max(0, Number(it.qty) || 0),
+          unit: String(it.unit || 'Dus').trim() || 'Dus',
+          price: Math.max(0, Number(it.price) || 0)
+        }))
+        .filter((it) => it.name && it.qty > 0);
 
-    function normalizeOrder(o) {
-      const items = Array.isArray(o.items) ? o.items.map((it) => ({
-        name: String(it.name || '').trim(),
-        qty: Number(it.qty) || 0,
-        unit: String(it.unit || 'Dus').trim() || 'Dus',
-        price: Number(it.price) || 0
-      })) : [];
-      const totalQty = items.reduce((s, it) => s + it.qty, 0);
-      const total = Number(o.total) || items.reduce((s, it) => s + it.qty * it.price, 0);
-      let status = o.status || 'Belum Bayar';
-      let dpAmount = status === 'Lunas' ? total : Math.max(0, Number(o.dpAmount) || 0);
-      if (dpAmount >= total && total > 0) status = 'Lunas';
-      else if (dpAmount === 0 && status === 'DP') status = 'Belum Bayar';
-      const remaining = Math.max(0, total - dpAmount);
+      const calcTotal = items.reduce((s, it) => s + it.qty * it.price, 0);
+      const total = calcTotal > 0 ? calcTotal : Math.max(0, Number(raw && raw.total) || 0);
+
+      let rawStatus = String((raw && raw.status) || '').trim();
+      let dpAmount = Math.max(0, Number((raw && (raw.dpAmount != null ? raw.dpAmount : raw.paid)) || 0));
+
+      if (/^lunas$/i.test(rawStatus)) {
+        rawStatus = 'Lunas';
+        dpAmount = total;
+      } else if (/^dp$/i.test(rawStatus)) {
+        rawStatus = 'DP';
+        dpAmount = Math.min(total, dpAmount);
+        if (total > 0 && dpAmount >= total) rawStatus = 'Lunas';
+        if (dpAmount <= 0) rawStatus = 'Belum Bayar';
+      } else if (/belum/i.test(rawStatus)) {
+        rawStatus = 'Belum Bayar';
+        dpAmount = 0;
+      } else {
+        if (total > 0 && dpAmount >= total) rawStatus = 'Lunas';
+        else if (dpAmount > 0) rawStatus = 'DP';
+        else rawStatus = 'Belum Bayar';
+      }
+
+      const remaining = Math.max(0, total - (rawStatus === 'Lunas' ? total : dpAmount));
+      const date = normalizeDateStr(raw && (raw.date || raw.orderDate));
+
       return {
-        id: String(o.id || genOrderId()),
-        date: String(o.date || getTodayStr()).slice(0, 10),
-        customerName: String(o.customerName || 'Tanpa Nama').trim(),
-        phone: String(o.phone || ''),
-        pickupDate: String(o.pickupDate || ''),
+        id: String((raw && raw.id) || generateOrderId(date)),
+        date,
+        customerName: String((raw && (raw.customerName || raw.customer)) || 'Tanpa Nama').trim() || 'Tanpa Nama',
+        phone: String((raw && raw.phone) || '').trim(),
+        eventDate: raw && raw.eventDate ? normalizeDateStr(raw.eventDate) : '',
+        notes: String((raw && raw.notes) || '').trim(),
         items,
-        totalQty: Number(o.totalQty) || totalQty,
         total,
-        status,
-        dpAmount,
+        dpAmount: rawStatus === 'Lunas' ? total : dpAmount,
         remaining,
-        notes: String(o.notes || ''),
-        updatedAt: o.updatedAt || new Date().toISOString()
+        status: rawStatus,
+        createdAt: (raw && raw.createdAt) || new Date().toISOString(),
+        updatedAt: (raw && raw.updatedAt) || new Date().toISOString()
       };
     }
 
     function sortOrders() {
-      state.orders = state.orders.map(normalizeOrder);
       state.orders.sort((a, b) => {
-        const cmp = (b.date || '').localeCompare(a.date || '');
-        if (cmp !== 0) return cmp;
-        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
       });
     }
 
     function loadLocalState() {
-      try {
-        const storedUrl = safeStorageGet(STORAGE_KEYS.GSHEET_URL, null);
-        if (storedUrl === DISCONNECTED_SENTINEL) {
-          state.gsheetUrl = '';
-        } else {
-          const cleanUrl = (storedUrl || '').trim();
-          state.gsheetUrl = cleanUrl || DEFAULT_GSHEET_URL;
-        }
-
-        const rawQueue = safeStorageGet(STORAGE_KEYS.PENDING_QUEUE, '[]');
-        const savedQueue = JSON.parse(rawQueue);
-        state.pendingQueue = Array.isArray(savedQueue) ? savedQueue : [];
-        state.lastSyncAt = Number(safeStorageGet(STORAGE_KEYS.LAST_SYNC, '0') || 0);
-
-        const rawCat = safeStorageGet(STORAGE_KEYS.CATALOG, 'null');
-        const savedCat = JSON.parse(rawCat);
-        state.catalog = Array.isArray(savedCat) && savedCat.length ? savedCat : getDefaultCatalog();
-
-        const rawOrders = safeStorageGet(STORAGE_KEYS.ORDERS, 'null');
-        const savedOrders = JSON.parse(rawOrders);
-        if (Array.isArray(savedOrders)) {
-          state.orders = savedOrders;
-        } else if (state.gsheetUrl) {
-          state.orders = [];
-        } else {
-          state.orders = getSeedOrders();
-          saveLocalState();
-        }
-      } catch (e) {
+      const savedUrl = safeGetStorage(STORAGE_KEYS.GSHEET_URL);
+      if (savedUrl === DISCONNECTED_SENTINEL) {
+        state.gsheetUrl = '';
+      } else if (savedUrl && savedUrl.startsWith('http')) {
+        state.gsheetUrl = savedUrl.trim();
+      } else {
         state.gsheetUrl = DEFAULT_GSHEET_URL;
-        state.catalog = getDefaultCatalog();
-        state.orders = [];
+      }
+
+      const urlInp = document.getElementById('inp-gsheet-url');
+      if (urlInp) urlInp.value = state.gsheetUrl;
+
+      const rawOrders = safeGetStorage(STORAGE_KEYS.ORDERS);
+      if (rawOrders !== null) {
+        try {
+          const parsed = JSON.parse(rawOrders);
+          state.orders = Array.isArray(parsed) ? parsed.map(normalizeOrder) : [];
+        } catch (e) {
+          state.orders = getSeedOrders();
+        }
+      } else {
+        state.orders = getSeedOrders();
       }
       sortOrders();
-      const urlInp = document.getElementById('inp-gsheet-url');
-      if (urlInp) urlInp.value = state.gsheetUrl || DEFAULT_GSHEET_URL;
-    }
 
-    function savePendingQueue() {
-      safeStorageSet(STORAGE_KEYS.PENDING_QUEUE, JSON.stringify(state.pendingQueue));
+      const rawCat = safeGetStorage(STORAGE_KEYS.CATALOG);
+      if (rawCat !== null) {
+        try {
+          const parsedCat = JSON.parse(rawCat);
+          state.catalog = Array.isArray(parsedCat) && parsedCat.length ? parsedCat : getDefaultCatalog();
+        } catch (e) {
+          state.catalog = getDefaultCatalog();
+        }
+      } else {
+        state.catalog = getDefaultCatalog();
+      }
+
+      const rawQueue = safeGetStorage(STORAGE_KEYS.PENDING_QUEUE);
+      if (rawQueue) {
+        try {
+          const q = JSON.parse(rawQueue);
+          state.pendingQueue = Array.isArray(q) ? q : [];
+        } catch (e) {
+          state.pendingQueue = [];
+        }
+      }
+
+      state.lastSyncAt = Number(safeGetStorage(STORAGE_KEYS.LAST_SYNC)) || 0;
     }
 
     function saveLocalState() {
-      safeStorageSet(STORAGE_KEYS.ORDERS, JSON.stringify(state.orders));
-      safeStorageSet(STORAGE_KEYS.CATALOG, JSON.stringify(state.catalog));
-      safeStorageSet(STORAGE_KEYS.GSHEET_URL, state.gsheetUrl || DISCONNECTED_SENTINEL);
+      safeSetStorage(STORAGE_KEYS.ORDERS, JSON.stringify(state.orders));
+      safeSetStorage(STORAGE_KEYS.CATALOG, JSON.stringify(state.catalog));
     }
 
-    /*************************************************************************
-     * 5. INTEGRASI GOOGLE SHEETS & SINKRONISASI OTOMATIS LINTAS PERANGKAT
-     *************************************************************************/
-    function formatSyncClock(ts) {
-      if (!ts) return '';
-      const d = new Date(ts);
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
-    }
-
-    function updateConnectionUI() {
-      const dot = document.getElementById('sync-dot');
-      const label = document.getElementById('sync-label');
-      const btn = document.getElementById('btn-sync-status');
-      const icon = document.getElementById('sync-icon');
-      const banner = document.getElementById('demo-banner');
-      const lastSyncEl = document.getElementById('gsheet-last-sync');
-      if (!dot || !label || !btn || !icon || !banner) return;
-
-      if (state.isSyncing) icon.classList.add('spin-icon');
-      else icon.classList.remove('spin-icon');
-
-      if (!state.gsheetUrl) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        label.textContent = 'Mode Lokal';
-        btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
-        btn.title = 'Koneksi Gsheet terputus. Klik untuk membuka Pengaturan.';
-        if (lastSyncEl) lastSyncEl.textContent = 'Mode Lokal — koneksi Gsheet sedang diputus';
-        banner.classList.remove('hidden');
-        return;
-      }
-
-      banner.classList.add('hidden');
-      const pendingCount = state.pendingQueue.length;
-      const clock = formatSyncClock(state.lastSyncAt);
-
-      if (!navigator.onLine) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        label.textContent = pendingCount > 0 ? `Offline (${pendingCount})` : 'Offline';
-        btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
-        if (lastSyncEl) lastSyncEl.textContent = `Offline${pendingCount > 0 ? ` · ${pendingCount} perubahan menunggu dikirim` : ''}`;
-      } else if (pendingCount > 0) {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-500';
-        label.textContent = state.isSyncing ? 'Mengirim...' : `Antre (${pendingCount})`;
-        btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100';
-        if (lastSyncEl) lastSyncEl.textContent = `${pendingCount} perubahan menunggu dikirim ke Google Sheets`;
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        label.textContent = state.isSyncing ? 'Menyinkron...' : 'Sinkron Otomatis';
-        btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
-        if (lastSyncEl) lastSyncEl.textContent = clock ? `Online · Terakhir sinkron pukul ${clock}` : 'Sinkron otomatis aktif di HP & laptop';
-      }
+    function savePendingQueue() {
+      safeSetStorage(STORAGE_KEYS.PENDING_QUEUE, JSON.stringify(state.pendingQueue));
     }
 
     function enqueuePendingAction(payload) {
-      if (payload.action === 'saveOrder' && payload.order) {
-        state.pendingQueue = state.pendingQueue.filter(
-          (p) => !(p.action === 'saveOrder' && p.order && p.order.id === payload.order.id)
-        );
-      } else if (payload.action === 'deleteOrder' && payload.id) {
-        state.pendingQueue = state.pendingQueue.filter(
-          (p) => !((p.action === 'saveOrder' && p.order && p.order.id === payload.id) || (p.action === 'deleteOrder' && p.id === payload.id))
-        );
-      } else if (payload.action === 'saveCatalog') {
-        state.pendingQueue = state.pendingQueue.filter((p) => p.action !== 'saveCatalog');
+      if (!payload) return;
+      state.pendingQueue.push({ payload, queuedAt: Date.now() });
+      if (state.pendingQueue.length > 200) {
+        state.pendingQueue = state.pendingQueue.slice(-200);
       }
-      state.pendingQueue.push(payload);
       savePendingQueue();
     }
 
+    /*************************************************************************
+     * 5. KONEKSI & SINKRONISASI OTOMATIS GOOGLE SHEETS (APPS SCRIPT)
+     *************************************************************************/
+    async function gsheetGet(params = {}) {
+      if (!state.gsheetUrl) throw new Error('URL Google Apps Script belum diatur.');
+      const url = new URL(state.gsheetUrl);
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+      url.searchParams.set('_t', String(Date.now()));
+      const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    // Kirim POST dengan Content-Type text/plain agar Google Apps Script tidak terkena CORS preflight
     async function gsheetPost(payload) {
-      if (!state.gsheetUrl) return null;
-      // Content-Type text/plain mencegah CORS preflight OPTIONS pada Google Apps Script
+      if (!state.gsheetUrl) throw new Error('URL Google Apps Script belum diatur.');
       const res = await fetch(state.gsheetUrl, {
         method: 'POST',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
-      return JSON.parse(text);
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        return { ok: true, raw: text };
+      }
     }
 
-    async function flushPendingQueue() {
-      if (!state.gsheetUrl || !navigator.onLine || state.pendingQueue.length === 0) return true;
-      const remaining = [];
-      for (let i = 0; i < state.pendingQueue.length; i++) {
-        const item = state.pendingQueue[i];
-        try {
-          const res = await gsheetPost(item);
-          if (!res || !res.ok) throw new Error((res && res.error) || 'Respons tidak valid');
-        } catch (err) {
-          remaining.push(item, ...state.pendingQueue.slice(i + 1));
-          break;
+    function updateConnectionUI() {
+      const btn = document.getElementById('btn-sync-status');
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      const icon = document.getElementById('sync-icon');
+      const banner = document.getElementById('demo-banner');
+      const lastSyncEl = document.getElementById('gsheet-last-sync');
+      const urlInp = document.getElementById('inp-gsheet-url');
+
+      if (urlInp && document.activeElement !== urlInp) urlInp.value = state.gsheetUrl || '';
+      if (banner) banner.classList.toggle('hidden', !!state.gsheetUrl);
+
+      if (icon) icon.classList.toggle('spin-icon', state.isSyncing);
+
+      if (!state.gsheetUrl) {
+        if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (label) label.textContent = 'Mode Lokal';
+        if (lastSyncEl) {
+          lastSyncEl.textContent = 'Koneksi Google Sheets sedang diputus (Mode Lokal)';
+          lastSyncEl.className = 'text-[11px] text-amber-700 font-semibold';
+        }
+        return;
+      }
+
+      if (state.isSyncing) {
+        if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition bg-sky-50 text-sky-800 border-sky-200';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse';
+        if (label) label.textContent = 'Menyinkronkan...';
+        return;
+      }
+
+      const pendingCount = state.pendingQueue.length;
+      if (pendingCount > 0) {
+        if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (label) label.textContent = `Antrean (${pendingCount})`;
+        if (lastSyncEl) {
+          lastSyncEl.textContent = `${pendingCount} perubahan menunggu sinyal online untuk dikirim ke Gsheet`;
+          lastSyncEl.className = 'text-[11px] text-amber-700 font-semibold';
+        }
+      } else {
+        if (btn) btn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (label) label.textContent = 'Sinkron Otomatis';
+        if (lastSyncEl) {
+          lastSyncEl.textContent = state.lastSyncAt
+            ? `Terakhir sinkron: ${formatDateTimeShort(state.lastSyncAt)}`
+            : 'Sinkron otomatis aktif di HP & laptop';
+          lastSyncEl.className = 'text-[11px] text-emerald-700 font-semibold';
         }
       }
-      state.pendingQueue = remaining;
-      savePendingQueue();
-      return remaining.length === 0;
     }
 
     function handleSyncClick() {
       if (!state.gsheetUrl) {
         switchTab('settings');
-        showToast('URL Google Sheets belum aktif. Klik "URL Default" di Pengaturan.', 'info');
+        showToast('Hubungkan URL Google Sheets terlebih dahulu di Pengaturan.', 'warning');
         return;
       }
       syncFromGsheet(true);
     }
 
-    async function syncFromGsheet(notify = false) {
-      if (!state.gsheetUrl || state.isSyncing) return;
-      if (!navigator.onLine) {
-        updateConnectionUI();
-        if (notify) showToast('Sedang offline. Perubahan lokal akan sinkron otomatis saat internet kembali.', 'warning');
-        return;
+    async function flushPendingQueue() {
+      if (!state.gsheetUrl || state.pendingQueue.length === 0) return;
+      const remaining = [];
+      for (const entry of state.pendingQueue) {
+        try {
+          const res = await gsheetPost(entry.payload);
+          if (!res || res.ok === false) throw new Error('Gagal');
+        } catch (e) {
+          remaining.push(entry);
+        }
       }
+      state.pendingQueue = remaining;
+      savePendingQueue();
+    }
+
+    async function syncFromGsheet(showToastFlag = false) {
+      if (!state.gsheetUrl || state.isSyncing) return;
       state.isSyncing = true;
       updateConnectionUI();
       try {
-        const queueClean = await flushPendingQueue();
-        if (!queueClean) {
-          if (notify) showToast('Sebagian perubahan lokal belum terkirim. Akan dicoba otomatis lagi.', 'warning');
-          return;
-        }
+        // Kirim antrean perubahan lokal lebih dulu supaya tidak tertimpa data lama server
+        await flushPendingQueue();
 
-        const sep = state.gsheetUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${state.gsheetUrl}${sep}action=getAll&t=${Date.now()}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Respons server tidak valid');
+        const data = await gsheetGet({ action: 'getAll' });
+        if (data && data.ok === false) throw new Error(data.error || 'Respons server tidak valid');
 
-        if (state.pendingQueue.length === 0) {
-          state.orders = Array.isArray(data.orders) ? data.orders : [];
-          if (Array.isArray(data.catalog) && data.catalog.length > 0) {
-            state.catalog = data.catalog;
-          }
+        const remoteOrders = Array.isArray(data && data.orders)
+          ? data.orders
+          : (Array.isArray(data && data.data && data.data.orders) ? data.data.orders : null);
+
+        const remoteCatalog = Array.isArray(data && data.catalog)
+          ? data.catalog
+          : (Array.isArray(data && data.data && data.data.catalog) ? data.data.catalog : null);
+
+        if (remoteOrders !== null) {
+          state.orders = remoteOrders.map(normalizeOrder);
           sortOrders();
-          state.lastSyncAt = Date.now();
-          safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-          saveLocalState();
-          refreshAllViews();
         }
-        if (notify) showToast(`Sinkron berhasil! ${state.orders.length} orderan dimuat dari Gsheet.`, 'success');
+        if (remoteCatalog !== null && remoteCatalog.length > 0) {
+          state.catalog = remoteCatalog.map((c, idx) => ({
+            id: String(c.id || `CAT-${idx + 1}`),
+            name: String(c.name || '').trim(),
+            unit: String(c.unit || 'Dus').trim() || 'Dus',
+            price: Math.max(0, Number(c.price) || 0)
+          })).filter((c) => c.name);
+        }
+
+        state.lastSyncAt = Date.now();
+        safeSetStorage(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
+        saveLocalState();
+        refreshAllViews();
+        if (showToastFlag) {
+          showToast(`Sinkron berhasil! ${state.orders.length} orderan dimuat dari Google Sheets.`, 'success');
+        }
       } catch (err) {
-        if (notify) showToast('Gagal terhubung ke Gsheet: ' + err.message, 'error');
+        if (showToastFlag) {
+          showToast('Belum bisa terhubung ke Google Sheets: ' + err.message, 'error');
+        }
       } finally {
         state.isSyncing = false;
         updateConnectionUI();
@@ -1589,94 +1702,81 @@
     }
 
     function setupAutoSync() {
+      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
       window.addEventListener('online', () => {
-        updateConnectionUI();
         if (state.gsheetUrl) syncFromGsheet(false);
       });
-      window.addEventListener('offline', () => updateConnectionUI());
-
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && state.gsheetUrl && Date.now() - state.lastSyncAt > 10000) {
+        if (document.visibilityState === 'visible' && state.gsheetUrl && !state.isSyncing) {
           syncFromGsheet(false);
         }
       });
-      window.addEventListener('focus', () => {
-        if (state.gsheetUrl && Date.now() - state.lastSyncAt > 15000) {
-          syncFromGsheet(false);
-        }
-      });
-
-      if (state.autoSyncTimer) clearInterval(state.autoSyncTimer);
+      // Polling ringan setiap 30 detik agar HP & laptop selalu sinkron
       state.autoSyncTimer = setInterval(() => {
-        if (document.visibilityState === 'visible' && navigator.onLine && state.gsheetUrl && !state.isSyncing) {
+        if (state.gsheetUrl && document.visibilityState === 'visible' && !state.isSyncing && navigator.onLine !== false) {
           syncFromGsheet(false);
         }
       }, 30000);
     }
 
-    function showGsheetResult(msg, ok = true) {
+    function showGsheetTestResult(message, ok) {
       const box = document.getElementById('gsheet-test-result');
       if (!box) return;
-      box.classList.remove('hidden');
+      box.textContent = message;
       box.className = `text-xs p-3 rounded-xl font-semibold ${ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`;
-      box.textContent = msg;
+      box.classList.remove('hidden');
     }
 
     async function saveAndTestGsheetUrl() {
-      const url = (document.getElementById('inp-gsheet-url').value || '').trim();
-      if (!url || !url.startsWith('http')) {
-        showGsheetResult('Masukkan URL Web App Google Apps Script yang valid (dimulai https://...).', false);
+      const inp = document.getElementById('inp-gsheet-url');
+      const url = (inp && inp.value ? inp.value : '').trim();
+      if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) {
+        showGsheetTestResult('Masukkan URL Web App Google Apps Script yang valid (https://script.google.com/...).', false);
         return;
       }
       state.gsheetUrl = url;
-      saveLocalState();
+      safeSetStorage(STORAGE_KEYS.GSHEET_URL, url);
       updateConnectionUI();
-      showGsheetResult('Menghubungi Google Sheets...', true);
+      showGsheetTestResult('Menguji koneksi ke Google Sheets...', true);
       try {
-        const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=getAll&t=${Date.now()}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Respons tidak valid');
-        state.orders = Array.isArray(data.orders) ? data.orders : [];
-        if (Array.isArray(data.catalog) && data.catalog.length > 0) state.catalog = data.catalog;
-        sortOrders();
-        state.lastSyncAt = Date.now();
-        safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-        saveLocalState();
-        refreshAllViews();
-        updateConnectionUI();
-        showGsheetResult(`Berhasil terhubung! Ditemukan ${state.orders.length} orderan di Google Sheets.`, true);
+        await syncFromGsheet(false);
+        showGsheetTestResult(`Terhubung! ${state.orders.length} orderan berhasil disinkronkan dari Google Sheets.`, true);
         showToast('Koneksi Google Sheets aktif!', 'success');
-      } catch (err) {
-        showGsheetResult('Gagal terhubung: ' + err.message + ' — pastikan akses deploy Apps Script diatur "Siapa saja (Anyone)".', false);
+      } catch (e) {
+        showGsheetTestResult('Gagal terhubung: ' + e.message, false);
       }
     }
 
     async function pushAllLocalToGsheet() {
       if (!state.gsheetUrl) {
-        showGsheetResult('Aktifkan URL Google Sheets terlebih dahulu.', false);
-        return;
-      }
-      if (state.orders.length === 0) {
-        showToast('Tidak ada data lokal untuk dikirim.', 'warning');
+        showToast('Hubungkan URL Google Sheets terlebih dahulu!', 'warning');
         return;
       }
       state.isSyncing = true;
       updateConnectionUI();
-      let sent = 0;
       try {
-        for (const order of state.orders) {
-          const res = await gsheetPost({ action: 'saveOrder', order });
-          if (res && res.ok) sent++;
-          showGsheetResult(`Mengirim data lokal... (${sent}/${state.orders.length})`, true);
+        let bulkOk = false;
+        try {
+          const res = await gsheetPost({ action: 'bulkSync', orders: state.orders, catalog: state.catalog });
+          if (res && res.ok !== false && !/unknown action/i.test(String(res.error || ''))) {
+            bulkOk = true;
+          }
+        } catch (e) {
+          bulkOk = false;
         }
-        await gsheetPost({ action: 'saveCatalog', catalog: state.catalog });
+        if (!bulkOk) {
+          for (const o of state.orders) {
+            await gsheetPost({ action: 'saveOrder', order: o });
+          }
+          await gsheetPost({ action: 'saveCatalog', catalog: state.catalog });
+        }
+        state.pendingQueue = [];
+        savePendingQueue();
         state.lastSyncAt = Date.now();
-        safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-        showGsheetResult(`Selesai! ${sent} orderan & katalog lokal berhasil dikirim ke Google Sheets.`, true);
-        showToast(`${sent} orderan terkirim ke Google Sheets!`, 'success');
+        safeSetStorage(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
+        showToast(`Seluruh ${state.orders.length} orderan & katalog terkirim ke Google Sheets!`, 'success');
       } catch (err) {
-        showGsheetResult('Terjadi gangguan saat mengirim: ' + err.message, false);
+        showToast('Gagal mengirim data lokal: ' + err.message, 'error');
       } finally {
         state.isSyncing = false;
         updateConnectionUI();
@@ -1685,40 +1785,28 @@
 
     function resetToDefaultGsheetUrl() {
       state.gsheetUrl = DEFAULT_GSHEET_URL;
+      safeRemoveStorage(STORAGE_KEYS.GSHEET_URL);
       const inp = document.getElementById('inp-gsheet-url');
       if (inp) inp.value = DEFAULT_GSHEET_URL;
-      saveLocalState();
       updateConnectionUI();
-      showToast('URL default Maira Cake dipasang kembali!', 'success');
       syncFromGsheet(true);
     }
 
     function disconnectGsheet() {
-      openConfirmModal(
-        'Putus Koneksi Gsheet?',
-        'Data di Google Sheets tetap aman. Aplikasi hanya kembali ke Mode Lokal di perangkat ini.',
-        () => {
-          state.gsheetUrl = '';
-          const resBox = document.getElementById('gsheet-test-result');
-          if (resBox) resBox.classList.add('hidden');
-          saveLocalState();
-          updateConnectionUI();
-          showToast('Koneksi diputus. Kembali ke Mode Lokal.', 'info');
-        },
-        'Putuskan',
-        'fa-plug-circle-xmark'
-      );
+      state.gsheetUrl = '';
+      safeSetStorage(STORAGE_KEYS.GSHEET_URL, DISCONNECTED_SENTINEL);
+      updateConnectionUI();
+      showToast('Koneksi Google Sheets diputus. Sekarang dalam Mode Lokal.', 'info');
     }
 
     /*************************************************************************
-     * 6. NAVIGASI TAB & REFRESH SEMUA TAMPILAN
+     * 6. NAVIGASI TAB & PEMBARUAN TAMPILAN GLOBAL
      *************************************************************************/
     function switchTab(tabName) {
       state.activeTab = tabName;
-      document.querySelectorAll('.tab-panel').forEach((el) => el.classList.add('hidden'));
-      const active = document.getElementById('tab-' + tabName);
-      if (active) active.classList.remove('hidden');
-
+      document.querySelectorAll('.tab-panel').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
+      });
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.nav === tabName);
       });
@@ -1727,15 +1815,10 @@
       });
 
       if (tabName === 'dashboard') renderDashboard();
-      if (tabName === 'order') renderQuickMenuChips();
-      if (tabName === 'orders') {
-        populateMonthFilter();
-        renderOrdersList();
-      }
-      if (tabName === 'recap') renderRecapView();
+      if (tabName === 'orders') renderOrdersList();
+      if (tabName === 'recap') renderRecap();
       if (tabName === 'settings') renderCatalogManageList();
-
-      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function openNewOrder() {
@@ -1744,141 +1827,137 @@
     }
 
     function openUnpaidFilter() {
-      document.getElementById('filter-status').value = 'UNPAID_ALL';
+      const sel = document.getElementById('filter-status');
+      const mSel = document.getElementById('filter-month');
+      const qInp = document.getElementById('filter-search');
+      if (sel) sel.value = 'UNPAID_ALL';
+      if (mSel) mSel.value = 'ALL';
+      if (qInp) qInp.value = '';
       switchTab('orders');
     }
 
     function refreshAllViews() {
-      populateCustomerDatalist();
       renderQuickMenuChips();
+      renderCustomerDatalist();
       populateMonthFilter();
-      if (state.activeTab === 'dashboard') renderDashboard();
-      else if (state.activeTab === 'orders') renderOrdersList();
-      else if (state.activeTab === 'recap') renderRecapView();
-      else if (state.activeTab === 'settings') renderCatalogManageList();
-    }
-
-    function populateCustomerDatalist() {
-      const dl = document.getElementById('list-customers');
-      if (!dl) return;
-      const names = [...new Set(state.orders.map((o) => o.customerName).filter(Boolean))].sort();
-      dl.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+      renderCatalogManageList();
+      renderDashboard();
+      renderOrdersList();
+      if (state.activeTab === 'recap') renderRecap();
     }
 
     /*************************************************************************
-     * 7. BERANDA / DASHBOARD
+     * 7. BERANDA / DASHBOARD & GRAFIK 7 HARI TERAKHIR
      *************************************************************************/
     function renderDashboard() {
       const today = getTodayStr();
       const thisMonth = today.slice(0, 7);
 
       const greet = document.getElementById('today-greeting-date');
-      if (greet) greet.textContent = formatDateID(today, true);
+      if (greet) greet.textContent = formatDateLongID(today);
 
-      let todayOmzet = 0, todayCount = 0;
-      let monthOmzet = 0, monthCount = 0;
-      let remTotal = 0, remCount = 0;
-      let totalQty = 0;
+      const todayOrders = state.orders.filter((o) => o.date === today);
+      const monthOrders = state.orders.filter((o) => o.date.startsWith(thisMonth));
+      const unpaidOrders = state.orders.filter((o) => o.remaining > 0);
+      const totalQty = state.orders.reduce((s, o) => s + (o.items || []).reduce((ss, it) => ss + (Number(it.qty) || 0), 0), 0);
 
-      state.orders.forEach((o) => {
-        totalQty += o.totalQty || 0;
-        if (o.date === today) {
-          todayOmzet += o.total;
-          todayCount++;
-        }
-        if ((o.date || '').slice(0, 7) === thisMonth) {
-          monthOmzet += o.total;
-          monthCount++;
-        }
-        if (o.remaining > 0) {
-          remTotal += o.remaining;
-          remCount++;
-        }
-      });
-
-      document.getElementById('kpi-today').textContent = formatRupiah(todayOmzet);
-      document.getElementById('kpi-today-count').textContent = `${todayCount} orderan`;
-      document.getElementById('kpi-month').textContent = formatRupiah(monthOmzet);
-      document.getElementById('kpi-month-count').textContent = `${monthCount} orderan`;
-      document.getElementById('kpi-remaining').textContent = formatRupiah(remTotal);
-      document.getElementById('kpi-remaining-count').textContent = `${remCount} belum lunas`;
+      document.getElementById('kpi-today').textContent = formatRupiah(todayOrders.reduce((s, o) => s + o.total, 0));
+      document.getElementById('kpi-today-count').textContent = `${todayOrders.length} orderan`;
+      document.getElementById('kpi-month').textContent = formatRupiah(monthOrders.reduce((s, o) => s + o.total, 0));
+      document.getElementById('kpi-month-count').textContent = `${monthOrders.length} orderan`;
+      document.getElementById('kpi-remaining').textContent = formatRupiah(unpaidOrders.reduce((s, o) => s + o.remaining, 0));
+      document.getElementById('kpi-remaining-count').textContent = `${unpaidOrders.length} belum lunas`;
       document.getElementById('kpi-active-count').textContent = String(state.orders.length);
       document.getElementById('kpi-total-qty').textContent = `${totalQty} item kue`;
 
-      renderDash7Chart(today);
+      renderDashChart7(state.orders);
 
-      // List perlu pelunasan
-      const unpaidEl = document.getElementById('dash-unpaid-list');
-      const unpaid = state.orders.filter((o) => o.remaining > 0).slice(0, 6);
-      if (unpaid.length === 0) {
-        unpaidEl.innerHTML = `<div class="h-full flex flex-col items-center justify-center py-8 text-center text-stone-400">
-          <i class="fa-solid fa-face-smile-beam text-3xl text-emerald-400 mb-2"></i>
-          <p class="text-xs font-bold text-stone-500">Semua orderan sudah lunas!</p>
-        </div>`;
-      } else {
-        unpaidEl.innerHTML = unpaid.map((o) => `
-          <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-rose-50/60 border border-rose-100">
-            <div class="min-w-0">
-              <p class="text-xs font-extrabold text-stone-800 truncate">${escapeHtml(o.customerName)}</p>
-              <p class="text-[10px] text-stone-500">${formatDateID(o.date)} · ${statusBadgeHtml(o.status)}</p>
-            </div>
-            <div class="text-right shrink-0 flex items-center gap-2">
-              <div>
-                <p class="text-[10px] text-stone-400 leading-none">Sisa</p>
-                <p class="text-xs font-extrabold text-rose-700">${formatRupiah(o.remaining)}</p>
+      // Daftar perlu pelunasan
+      const unpaidBox = document.getElementById('dash-unpaid-list');
+      if (unpaidBox) {
+        if (unpaidOrders.length === 0) {
+          unpaidBox.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-8 text-center text-stone-400">
+              <i class="fa-solid fa-circle-check text-3xl text-emerald-400 mb-2"></i>
+              <p class="text-xs font-bold text-stone-600">Semua orderan sudah lunas!</p>
+            </div>`;
+        } else {
+          unpaidBox.innerHTML = unpaidOrders.slice(0, 6).map((o) => `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-rose-50/60 border border-rose-100">
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-stone-800 truncate">${escapeHtml(o.customerName)}</p>
+                <p class="text-[11px] text-stone-500">${formatDateID(o.date)} · ${getStatusBadgeHtml(o.status)}</p>
               </div>
-              <button type="button" onclick="openPaymentModal('${escapeHtml(o.id)}')"
-                class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition">
-                Bayar
-              </button>
+              <div class="text-right shrink-0 flex items-center gap-2">
+                <div>
+                  <p class="text-[10px] text-stone-400 font-semibold">Sisa</p>
+                  <p class="text-xs font-extrabold text-rose-700">${formatRupiah(o.remaining)}</p>
+                </div>
+                <button type="button" onclick="openPaymentModal('${escapeHtml(o.id)}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+                  Bayar
+                </button>
+              </div>
             </div>
-          </div>
-        `).join('');
+          `).join('');
+        }
       }
 
       // Orderan terbaru
-      const recentEl = document.getElementById('dash-recent-orders');
-      const recent = state.orders.slice(0, 4);
-      if (recent.length === 0) {
-        recentEl.innerHTML = `<div class="md:col-span-2 py-8 text-center text-stone-400">
-          <i class="fa-solid fa-inbox text-3xl mb-2"></i>
-          <p class="text-xs font-bold">Belum ada orderan. Yuk klik "Input Order Baru"!</p>
-        </div>`;
-      } else {
-        recentEl.innerHTML = recent.map((o) => `
-          <div onclick="openNotaModal('${escapeHtml(o.id)}')" class="cursor-pointer p-3.5 rounded-2xl border border-orange-100 bg-orange-50/30 hover:bg-orange-50/80 transition flex items-start justify-between gap-2">
-            <div class="min-w-0 space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-extrabold text-stone-800 truncate">${escapeHtml(o.customerName)}</span>
-                ${statusBadgeHtml(o.status)}
+      const recentBox = document.getElementById('dash-recent-orders');
+      if (recentBox) {
+        if (state.orders.length === 0) {
+          recentBox.innerHTML = `
+            <div class="col-span-full text-center py-8 text-stone-400 text-xs font-semibold">
+              Belum ada orderan. Klik <b>Input Order Baru</b> untuk mulai mencatat!
+            </div>`;
+        } else {
+          recentBox.innerHTML = state.orders.slice(0, 6).map((o) => {
+            const summary = (o.items || []).map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ');
+            return `
+              <div class="p-3.5 rounded-2xl border border-orange-100 bg-orange-50/25 hover:bg-orange-50/60 transition flex flex-col justify-between gap-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-stone-800 truncate">${escapeHtml(o.customerName)}</p>
+                    <p class="text-[11px] text-stone-500">${formatDateID(o.date)} · <span class="font-mono">${escapeHtml(o.id)}</span></p>
+                  </div>
+                  ${getStatusBadgeHtml(o.status)}
+                </div>
+                <p class="text-[11px] text-stone-600 line-clamp-2">${escapeHtml(summary || '-')}</p>
+                <div class="flex items-center justify-between pt-1.5 border-t border-orange-100">
+                  <b class="text-sm text-[#B31B0E]">${formatRupiah(o.total)}</b>
+                  <div class="flex gap-1.5">
+                    <button type="button" onclick="openNotaModal('${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-[11px] font-bold">
+                      <i class="fa-solid fa-receipt mr-1 text-[#B31B0E]"></i>Nota
+                    </button>
+                    <button type="button" onclick="editOrder('${escapeHtml(o.id)}')" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 hover:bg-stone-50 text-sky-700 text-[11px] font-bold">
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                  </div>
+                </div>
               </div>
-              <p class="text-[11px] text-stone-500 font-medium">${formatDateID(o.date)} · ${o.totalQty} item</p>
-              <p class="text-[11px] text-stone-600 truncate">${(o.items || []).map((i) => `${escapeHtml(i.name)} (${i.qty} ${escapeHtml(i.unit)})`).join(', ')}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <p class="text-sm font-extrabold text-[#B31B0E]">${formatRupiah(o.total)}</p>
-              ${o.remaining > 0 ? `<p class="text-[10px] font-bold text-rose-600">Sisa ${formatRupiah(o.remaining)}</p>` : ''}
-            </div>
-          </div>
-        `).join('');
+            `;
+          }).join('');
+        }
       }
     }
 
-    function renderDash7Chart(todayStr) {
+    function renderDashChart7(orders) {
       const canvas = document.getElementById('chart-dash-7');
       if (!canvas || typeof Chart === 'undefined') return;
+
+      const labels = [];
+      const totals = [];
+      for (let i = 6; i >= 0; i--) {
+        const dtStr = addDaysFromToday(-i);
+        const { m, d } = parseDateParts(dtStr);
+        labels.push(`${pad2(d)} ${MONTH_SHORT[m - 1]}`);
+        totals.push(orders.filter((o) => o.date === dtStr).reduce((s, o) => s + o.total, 0));
+      }
+
       if (state.charts.dash7) {
         state.charts.dash7.destroy();
         state.charts.dash7 = null;
-      }
-      const labels = [];
-      const values = [];
-      for (let i = 6; i >= 0; i--) {
-        const dStr = shiftDateStr(todayStr, -i);
-        const p = dStr.split('-').map(Number);
-        labels.push(`${p[2]} ${MONTH_SHORT[p[1] - 1]}`);
-        const sum = state.orders.filter((o) => o.date === dStr).reduce((s, o) => s + o.total, 0);
-        values.push(sum);
       }
 
       state.charts.dash7 = new Chart(canvas, {
@@ -1887,7 +1966,7 @@
           labels,
           datasets: [{
             label: 'Omzet',
-            data: values,
+            data: totals,
             backgroundColor: 'rgba(179, 27, 14, 0.85)',
             hoverBackgroundColor: '#F5B700',
             borderRadius: 10,
@@ -1899,180 +1978,97 @@
           maintainAspectRatio: false,
           plugins: {
             legend: { display: false },
-            tooltip: { callbacks: { label: (ctx) => formatRupiah(ctx.raw) } }
+            tooltip: {
+              callbacks: { label: (ctx) => formatRupiah(ctx.parsed.y) }
+            }
           },
           scales: {
             y: {
               beginAtZero: true,
-              ticks: { callback: (v) => v >= 1000 ? (v / 1000) + 'rb' : v, font: { size: 10 } },
-              grid: { color: '#f5f5f4' }
+              grid: { color: 'rgba(0,0,0,0.05)' },
+              ticks: { callback: (v) => formatRupiahShort(v), font: { size: 10 } }
             },
-            x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } }
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 10, weight: 'bold' } }
+            }
           }
         }
       });
     }
 
-    function statusBadgeHtml(status) {
-      if (status === 'Lunas') {
-        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800"><i class="fa-solid fa-check"></i>Lunas</span>';
-      }
-      if (status === 'DP') {
-        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800"><i class="fa-solid fa-clock"></i>DP</span>';
-      }
-      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800"><i class="fa-solid fa-circle-exclamation"></i>Belum</span>';
-    }
-
     /*************************************************************************
-     * 8. FORM INPUT ORDER MULTI-ITEM
+     * 8. FORM INPUT ORDER MULTI-ITEM, MENU CEPAT & STATUS DP / LUNAS
      *************************************************************************/
     function renderQuickMenuChips() {
       const box = document.getElementById('quick-menu-chips');
       if (!box) return;
-      if (state.catalog.length === 0) {
-        box.innerHTML = '<p class="text-[11px] text-stone-400 italic">Belum ada menu cepat. Tambahkan di tab Pengaturan.</p>';
+      if (!state.catalog.length) {
+        box.innerHTML = '<span class="text-[11px] text-stone-400 italic">Belum ada menu cepat.</span>';
         return;
       }
       box.innerHTML = state.catalog.map((c) => `
-        <button type="button" onclick="quickAddCatalogItem('${escapeHtml(c.id)}')"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-stone-800 active:scale-95 transition">
-          <i class="fa-solid fa-plus text-[10px] text-[#B31B0E]"></i>
+        <button type="button" onclick="addQuickMenuItem('${escapeHtml(c.id)}')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 text-[11px] font-bold active:scale-95 transition">
+          <i class="fa-solid fa-plus text-amber-600 text-[10px]"></i>
           <span>${escapeHtml(c.name)}</span>
-          <span class="text-[10px] font-semibold text-amber-700">${formatRupiah(c.price)}/${escapeHtml(c.unit)}</span>
+          <span class="text-amber-700 font-semibold">${formatRupiahShort(c.price)}</span>
         </button>
       `).join('');
     }
 
-    function quickAddCatalogItem(catId) {
-      const item = state.catalog.find((c) => c.id === catId);
-      if (!item) return;
-      const rows = document.querySelectorAll('#order-items-container .item-row');
-      // Jika baris pertama masih kosong, isi langsung baris tersebut
+    function addQuickMenuItem(catId) {
+      const c = state.catalog.find((x) => x.id === catId);
+      if (!c) return;
+      const rows = document.querySelectorAll('#order-items-container .order-item-row');
+      // Jika baris pertama masih kosong, langsung isi baris itu
       if (rows.length === 1) {
-        const nameInp = rows[0].querySelector('.it-name');
+        const nameInp = rows[0].querySelector('.item-name');
         if (nameInp && !nameInp.value.trim()) {
-          nameInp.value = item.name;
-          rows[0].querySelector('.it-qty').value = 1;
-          rows[0].querySelector('.it-unit').value = item.unit || 'Dus';
-          rows[0].querySelector('.it-price').value = item.price || 0;
-          recalcOrderTotals();
+          nameInp.value = c.name;
+          rows[0].querySelector('.item-qty').value = 1;
+          rows[0].querySelector('.item-unit').value = c.unit;
+          rows[0].querySelector('.item-price').value = c.price;
+          updateRowSubtotal(nameInp);
           return;
         }
       }
-      addOrderItemRow({ name: item.name, qty: 1, unit: item.unit || 'Dus', price: item.price || 0 });
-    }
-
-    function addOrderItemRow(data = { name: '', qty: 1, unit: 'Dus', price: '' }) {
-      const container = document.getElementById('order-items-container');
-      if (!container) return;
-      const row = document.createElement('div');
-      row.className = 'item-row p-3 sm:p-2.5 rounded-2xl bg-stone-50/90 border border-stone-200/80 grid grid-cols-12 gap-2 items-center';
-      row.innerHTML = `
-        <div class="col-span-12 sm:col-span-5">
-          <input type="text" value="${escapeHtml(data.name || '')}" placeholder="Nama kue (cth: Kue Bolu Topping Coklat)"
-            class="it-name w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold outline-none focus:border-[#B31B0E]" />
-        </div>
-        <div class="col-span-3 sm:col-span-2">
-          <input type="number" min="1" step="1" value="${escapeHtml(data.qty ?? 1)}" oninput="recalcOrderTotals()" placeholder="Qty"
-            class="it-qty w-full px-2 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-bold text-center outline-none focus:border-[#B31B0E]" />
-        </div>
-        <div class="col-span-3 sm:col-span-2">
-          <input type="text" value="${escapeHtml(data.unit || 'Dus')}" placeholder="Dus"
-            class="it-unit w-full px-2 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold text-center outline-none focus:border-[#B31B0E]" />
-        </div>
-        <div class="col-span-4 sm:col-span-2">
-          <input type="number" min="0" step="500" value="${escapeHtml(data.price ?? '')}" oninput="recalcOrderTotals()" placeholder="Harga"
-            class="it-price w-full px-2.5 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-bold text-right outline-none focus:border-[#B31B0E]" />
-        </div>
-        <div class="col-span-2 sm:col-span-1 flex justify-end">
-          <button type="button" onclick="removeOrderItemRow(this)" title="Hapus item"
-            class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition">
-            <i class="fa-solid fa-trash-can text-xs"></i>
-          </button>
-        </div>
-        <div class="col-span-12 flex justify-end text-[11px] font-bold text-stone-500 px-1">
-          Subtotal: <span class="it-subtotal text-stone-800 ml-1">Rp 0</span>
-        </div>
-      `;
-      container.appendChild(row);
-      recalcOrderTotals();
-    }
-
-    function removeOrderItemRow(btn) {
-      const container = document.getElementById('order-items-container');
-      if (container.querySelectorAll('.item-row').length <= 1) {
-        const row = btn.closest('.item-row');
-        row.querySelector('.it-name').value = '';
-        row.querySelector('.it-qty').value = 1;
-        row.querySelector('.it-price').value = '';
-        recalcOrderTotals();
-        return;
+      // Jika kue yang sama sudah ada di baris, tambah qty +1
+      for (const row of rows) {
+        const nameInp = row.querySelector('.item-name');
+        if (nameInp && nameInp.value.trim().toLowerCase() === c.name.toLowerCase()) {
+          const qtyInp = row.querySelector('.item-qty');
+          qtyInp.value = (Number(qtyInp.value) || 0) + 1;
+          updateRowSubtotal(qtyInp);
+          showToast(`Qty ${c.name} ditambah!`, 'info');
+          return;
+        }
       }
-      btn.closest('.item-row').remove();
-      recalcOrderTotals();
+      addOrderItemRow({ name: c.name, qty: 1, unit: c.unit, price: c.price });
     }
 
-    function getFormOrderItems() {
-      const rows = document.querySelectorAll('#order-items-container .item-row');
-      return Array.from(rows).map((row) => ({
-        name: (row.querySelector('.it-name').value || '').trim(),
-        qty: Math.max(0, Number(row.querySelector('.it-qty').value) || 0),
-        unit: (row.querySelector('.it-unit').value || 'Dus').trim() || 'Dus',
-        price: Math.max(0, Number(row.querySelector('.it-price').value) || 0)
-      }));
-    }
-
-    function recalcOrderTotals() {
-      const rows = document.querySelectorAll('#order-items-container .item-row');
-      let totalQty = 0;
-      let grand = 0;
-      rows.forEach((row) => {
-        const qty = Math.max(0, Number(row.querySelector('.it-qty').value) || 0);
-        const price = Math.max(0, Number(row.querySelector('.it-price').value) || 0);
-        const sub = qty * price;
-        row.querySelector('.it-subtotal').textContent = formatRupiah(sub);
-        if (row.querySelector('.it-name').value.trim() || price > 0) {
-          totalQty += qty;
-          grand += sub;
+    function renderCustomerDatalist() {
+      const dl = document.getElementById('list-customers');
+      if (!dl) return;
+      const seen = new Set();
+      const names = [];
+      state.orders.forEach((o) => {
+        const key = o.customerName.toLowerCase();
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          names.push(o.customerName);
         }
       });
+      if (!seen.has('mbak sri')) names.unshift('Mbak Sri');
+      dl.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+    }
 
-      document.getElementById('order-total-qty').textContent = `${totalQty} item`;
-      document.getElementById('order-grand-total').textContent = formatRupiah(grand);
-
-      if (state.orderPayStatus === 'DP') {
-        const dpVal = Math.max(0, Number(document.getElementById('inp-dp').value) || 0);
-        const rem = Math.max(0, grand - dpVal);
-        document.getElementById('dp-remaining-display').textContent = formatRupiah(rem);
+    function updateOrderDateDisplay() {
+      const inp = document.getElementById('inp-date');
+      const disp = document.getElementById('inp-date-display');
+      if (inp && disp) {
+        disp.textContent = inp.value ? formatDateID(inp.value) : 'dd-mmm-yyyy';
       }
-      return { totalQty, grand };
-    }
-
-    function setPayStatus(status) {
-      state.orderPayStatus = status;
-      const lunasBtn = document.getElementById('pay-btn-lunas');
-      const dpBtn = document.getElementById('pay-btn-dp');
-      const belumBtn = document.getElementById('pay-btn-belum');
-      const dpWrap = document.getElementById('dp-input-wrap');
-
-      const base = 'py-2.5 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95';
-      lunasBtn.className = `${base} ${status === 'Lunas' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-stone-600 border-stone-200 hover:bg-emerald-50'}`;
-      dpBtn.className = `${base} ${status === 'DP' ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-white text-stone-600 border-stone-200 hover:bg-sky-50'}`;
-      belumBtn.className = `${base} ${status === 'Belum Bayar' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-stone-600 border-stone-200 hover:bg-rose-50'}`;
-
-      dpWrap.classList.toggle('hidden', status !== 'DP');
-      recalcOrderTotals();
-    }
-
-    function setQuickDpPercent(pct) {
-      const { grand } = recalcOrderTotals();
-      document.getElementById('inp-dp').value = Math.round((grand * pct) / 100);
-      recalcOrderTotals();
-    }
-
-    function setQuickDpAmount(amt) {
-      document.getElementById('inp-dp').value = amt;
-      recalcOrderTotals();
     }
 
     function resetOrderForm() {
@@ -2080,277 +2076,353 @@
       document.getElementById('order-form-title').textContent = 'Input Orderan Baru';
       document.getElementById('btn-save-text').textContent = 'Simpan Orderan';
       document.getElementById('btn-cancel-edit').classList.add('hidden');
-
       document.getElementById('inp-customer').value = '';
       document.getElementById('inp-date').value = getTodayStr();
       updateOrderDateDisplay();
       document.getElementById('inp-notes').value = '';
       document.getElementById('inp-dp').value = '';
-
-      const container = document.getElementById('order-items-container');
-      container.innerHTML = '';
-      addOrderItemRow({ name: '', qty: 1, unit: 'Dus', price: '' });
+      document.getElementById('order-items-container').innerHTML = '';
+      addOrderItemRow();
       setPayStatus('Lunas');
-    }
-
-    function buildOrderFromForm() {
-      const customerName = document.getElementById('inp-customer').value.trim();
-      const date = document.getElementById('inp-date').value || getTodayStr();
-      const notes = document.getElementById('inp-notes').value.trim();
-      const items = getFormOrderItems().filter((it) => it.name && it.qty > 0);
-      const existing = state.editingOrderId ? state.orders.find((x) => x.id === state.editingOrderId) : null;
-
-      if (!customerName) {
-        showToast('Nama Pemesan wajib diisi!', 'error');
-        return null;
-      }
-      if (items.length === 0) {
-        showToast('Tambahkan minimal 1 item kue yang valid!', 'error');
-        return null;
-      }
-
-      const totalQty = items.reduce((s, it) => s + it.qty, 0);
-      const total = items.reduce((s, it) => s + it.qty * it.price, 0);
-      let dpAmount = 0;
-      let status = state.orderPayStatus;
-      if (status === 'Lunas') dpAmount = total;
-      else if (status === 'DP') {
-        dpAmount = Math.min(total, Math.max(0, Number(document.getElementById('inp-dp').value) || 0));
-        if (dpAmount >= total && total > 0) status = 'Lunas';
-        if (dpAmount === 0) status = 'Belum Bayar';
-      }
-      const remaining = Math.max(0, total - dpAmount);
-
-      return {
-        id: state.editingOrderId || genOrderId(),
-        date,
-        customerName,
-        phone: existing ? (existing.phone || '') : '',
-        pickupDate: existing ? (existing.pickupDate || '') : '',
-        items,
-        totalQty,
-        total,
-        status,
-        dpAmount,
-        remaining,
-        notes,
-        updatedAt: new Date().toISOString()
-      };
-    }
-
-    function handleOrderSubmit(ev, openNotaAfter = false) {
-      if (ev && ev.preventDefault) ev.preventDefault();
-      const order = buildOrderFromForm();
-      if (!order) return;
-      persistOrder(order, openNotaAfter);
-    }
-
-    async function persistOrder(order, openNotaAfter = false) {
-      const idx = state.orders.findIndex((o) => o.id === order.id);
-      const isEdit = idx >= 0;
-      if (isEdit) state.orders[idx] = order;
-      else state.orders.push(order);
-
-      sortOrders();
-      saveLocalState();
-      refreshAllViews();
-
-      if (state.gsheetUrl) {
-        if (!navigator.onLine) {
-          enqueuePendingAction({ action: 'saveOrder', order });
-          updateConnectionUI();
-          showToast('Offline: tersimpan di perangkat & akan sinkron otomatis saat online.', 'warning');
-        } else {
-          state.isSyncing = true;
-          updateConnectionUI();
-          try {
-            const res = await gsheetPost({ action: 'saveOrder', order });
-            if (res && res.ok) {
-              state.lastSyncAt = Date.now();
-              safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-              showToast(isEdit ? 'Perubahan tersimpan & tersinkron!' : 'Orderan tersimpan online ke Google Sheets!', 'success');
-            } else {
-              throw new Error((res && res.error) || 'Gagal simpan online');
-            }
-          } catch (err) {
-            enqueuePendingAction({ action: 'saveOrder', order });
-            showToast('Tersimpan lokal, masuk antrean sinkron otomatis.', 'warning');
-          } finally {
-            state.isSyncing = false;
-            updateConnectionUI();
-          }
-        }
-      } else {
-        showToast(isEdit ? 'Perubahan orderan tersimpan!' : 'Orderan berhasil disimpan!', 'success');
-      }
-
-      resetOrderForm();
-      if (openNotaAfter) openNotaModal(order.id);
-      else switchTab('orders');
+      recalcOrderTotals();
     }
 
     function editOrder(id) {
       const o = state.orders.find((x) => x.id === id);
       if (!o) return;
-      state.editingOrderId = o.id;
+      state.editingOrderId = id;
       document.getElementById('order-form-title').textContent = `Edit Orderan (${o.id})`;
       document.getElementById('btn-save-text').textContent = 'Simpan Perubahan';
       document.getElementById('btn-cancel-edit').classList.remove('hidden');
-
-      document.getElementById('inp-customer').value = o.customerName || '';
-      document.getElementById('inp-date').value = o.date || getTodayStr();
+      document.getElementById('inp-customer').value = o.customerName;
+      document.getElementById('inp-date').value = o.date;
       updateOrderDateDisplay();
       document.getElementById('inp-notes').value = o.notes || '';
-      document.getElementById('inp-dp').value = o.dpAmount || '';
-
+      document.getElementById('inp-dp').value = o.status === 'DP' ? o.dpAmount : '';
       const container = document.getElementById('order-items-container');
       container.innerHTML = '';
-      (o.items || []).forEach((it) => addOrderItemRow(it));
-      if (!o.items || o.items.length === 0) addOrderItemRow();
-
-      setPayStatus(o.status || 'Belum Bayar');
+      (o.items && o.items.length ? o.items : [{ name: '', qty: 1, unit: 'Dus', price: 0 }]).forEach((it) => addOrderItemRow(it));
+      setPayStatus(o.status);
+      recalcOrderTotals();
       switchTab('order');
     }
 
-    function deleteOrder(id) {
-      const o = state.orders.find((x) => x.id === id);
-      if (!o) return;
-      openConfirmModal(
-        'Hapus Orderan?',
-        `Pesanan milik ${o.customerName} (${formatRupiah(o.total)}) tanggal ${formatDateID(o.date)} akan dihapus permanen.`,
-        async () => {
-          state.orders = state.orders.filter((x) => x.id !== id);
-          saveLocalState();
-          refreshAllViews();
-          if (state.gsheetUrl) {
-            if (!navigator.onLine) {
-              enqueuePendingAction({ action: 'deleteOrder', id });
-              updateConnectionUI();
-              showToast('Offline: dihapus lokal & akan disinkronkan saat online.', 'warning');
-              return;
-            }
-            state.isSyncing = true;
-            updateConnectionUI();
-            try {
-              const res = await gsheetPost({ action: 'deleteOrder', id });
-              if (!res || !res.ok) throw new Error((res && res.error) || 'Gagal hapus');
-              state.lastSyncAt = Date.now();
-              safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-              showToast('Orderan dihapus dari lokal & Google Sheets.', 'info');
-            } catch (err) {
-              enqueuePendingAction({ action: 'deleteOrder', id });
-              showToast('Dihapus lokal, masuk antrean sinkron otomatis.', 'warning');
-            } finally {
-              state.isSyncing = false;
-              updateConnectionUI();
-            }
-          } else {
-            showToast('Orderan berhasil dihapus.', 'info');
-          }
-        },
-        'Ya, Hapus',
-        'fa-trash-can'
-      );
+    function addOrderItemRow(prefill = null) {
+      const container = document.getElementById('order-items-container');
+      if (!container) return;
+      const item = prefill || { name: '', qty: 1, unit: 'Dus', price: '' };
+      const row = document.createElement('div');
+      row.className = 'order-item-row p-3 sm:p-2 rounded-2xl bg-stone-50/90 border border-stone-200/80 grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <div class="col-span-12 sm:col-span-5">
+          <input type="text" class="item-name w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold outline-none focus:border-[#B31B0E]"
+            placeholder="Nama Kue (mis. Kue Bolu Marmer)" value="${escapeHtml(item.name)}" oninput="updateRowSubtotal(this)" />
+        </div>
+        <div class="col-span-3 sm:col-span-2">
+          <input type="number" min="1" step="1" class="item-qty w-full px-2 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-bold text-center outline-none focus:border-[#B31B0E]"
+            value="${item.qty || 1}" oninput="updateRowSubtotal(this)" />
+        </div>
+        <div class="col-span-4 sm:col-span-2">
+          <input type="text" class="item-unit w-full px-2 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-semibold text-center outline-none focus:border-[#B31B0E]"
+            placeholder="Dus" value="${escapeHtml(item.unit || 'Dus')}" />
+        </div>
+        <div class="col-span-4 sm:col-span-2">
+          <input type="number" min="0" step="500" class="item-price w-full px-2.5 py-2 rounded-xl border border-stone-200 bg-white text-xs sm:text-sm font-bold text-right outline-none focus:border-[#B31B0E]"
+            placeholder="Harga" value="${item.price !== '' && item.price != null ? item.price : ''}" oninput="updateRowSubtotal(this)" />
+        </div>
+        <div class="col-span-1 flex justify-end">
+          <button type="button" onclick="removeOrderItemRow(this)" title="Hapus baris"
+            class="w-8 h-8 rounded-xl text-rose-500 hover:bg-rose-100 flex items-center justify-center transition">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+        <div class="col-span-12 flex justify-end px-1 -mt-1">
+          <span class="item-subtotal text-[11px] font-bold text-stone-500">Subtotal: Rp 0</span>
+        </div>
+      `;
+      container.appendChild(row);
+      updateRowSubtotal(row.querySelector('.item-qty'));
+    }
+
+    function removeOrderItemRow(btn) {
+      const container = document.getElementById('order-items-container');
+      const rows = container.querySelectorAll('.order-item-row');
+      if (rows.length <= 1) {
+        rows[0].querySelector('.item-name').value = '';
+        rows[0].querySelector('.item-qty').value = 1;
+        rows[0].querySelector('.item-price').value = '';
+        updateRowSubtotal(rows[0].querySelector('.item-qty'));
+        return;
+      }
+      btn.closest('.order-item-row').remove();
+      recalcOrderTotals();
+    }
+
+    function updateRowSubtotal(el) {
+      const row = el && el.closest('.order-item-row');
+      if (row) {
+        const qty = Math.max(0, Number(row.querySelector('.item-qty').value) || 0);
+        const price = Math.max(0, Number(row.querySelector('.item-price').value) || 0);
+        const sub = row.querySelector('.item-subtotal');
+        if (sub) sub.textContent = `Subtotal: ${formatRupiah(qty * price)}`;
+      }
+      recalcOrderTotals();
+    }
+
+    function collectOrderItems() {
+      const items = [];
+      document.querySelectorAll('#order-items-container .order-item-row').forEach((row) => {
+        const name = (row.querySelector('.item-name').value || '').trim();
+        const qty = Math.max(0, Number(row.querySelector('.item-qty').value) || 0);
+        const unit = (row.querySelector('.item-unit').value || 'Dus').trim() || 'Dus';
+        const price = Math.max(0, Number(row.querySelector('.item-price').value) || 0);
+        if (name && qty > 0) {
+          items.push({ name, qty, unit, price });
+        }
+      });
+      return items;
+    }
+
+    function setPayStatus(status) {
+      state.orderPayStatus = status;
+      const styles = {
+        Lunas: ['pay-btn-lunas', 'bg-emerald-600 text-white border-emerald-600 shadow-sm'],
+        DP: ['pay-btn-dp', 'bg-sky-600 text-white border-sky-600 shadow-sm'],
+        'Belum Bayar': ['pay-btn-belum', 'bg-rose-600 text-white border-rose-600 shadow-sm']
+      };
+      Object.entries(styles).forEach(([key, [id, activeCls]]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.className = `py-2.5 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 ${
+          key === status ? activeCls : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+        }`;
+      });
+      const dpWrap = document.getElementById('dp-input-wrap');
+      if (dpWrap) dpWrap.classList.toggle('hidden', status !== 'DP');
+      recalcOrderTotals();
+    }
+
+    function setQuickDpPercent(pct) {
+      const total = collectOrderItems().reduce((s, it) => s + it.qty * it.price, 0);
+      const val = Math.round((total * pct) / 100 / 1000) * 1000;
+      document.getElementById('inp-dp').value = val;
+      recalcOrderTotals();
+    }
+
+    function setQuickDpAmount(amount) {
+      document.getElementById('inp-dp').value = amount;
+      recalcOrderTotals();
+    }
+
+    function recalcOrderTotals() {
+      const items = collectOrderItems();
+      const totalQty = items.reduce((s, it) => s + it.qty, 0);
+      const grandTotal = items.reduce((s, it) => s + it.qty * it.price, 0);
+      document.getElementById('order-total-qty').textContent = `${totalQty} item`;
+      document.getElementById('order-grand-total').textContent = formatRupiah(grandTotal);
+
+      if (state.orderPayStatus === 'DP') {
+        const dpVal = Math.max(0, Number(document.getElementById('inp-dp').value) || 0);
+        const rem = Math.max(0, grandTotal - dpVal);
+        document.getElementById('dp-remaining-display').textContent = formatRupiah(rem);
+      }
+    }
+
+    async function handleOrderSubmit(ev, openNotaAfter = false) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      const customerName = (document.getElementById('inp-customer').value || '').trim();
+      const date = normalizeDateStr(document.getElementById('inp-date').value || getTodayStr());
+      const notes = (document.getElementById('inp-notes').value || '').trim();
+      const items = collectOrderItems();
+
+      if (!customerName) {
+        showToast('Nama pemesan wajib diisi!', 'warning');
+        document.getElementById('inp-customer').focus();
+        return;
+      }
+      if (items.length === 0) {
+        showToast('Tambahkan minimal 1 item kue yang valid!', 'warning');
+        return;
+      }
+
+      const total = items.reduce((s, it) => s + it.qty * it.price, 0);
+      let status = state.orderPayStatus;
+      let dpAmount = status === 'Lunas' ? total : (status === 'DP' ? Math.max(0, Number(document.getElementById('inp-dp').value) || 0) : 0);
+      if (status === 'DP' && dpAmount >= total && total > 0) {
+        status = 'Lunas';
+        dpAmount = total;
+      } else if (status === 'DP' && dpAmount <= 0) {
+        showToast('Masukkan nominal DP yang dibayar (lebih dari 0)!', 'warning');
+        document.getElementById('inp-dp').focus();
+        return;
+      }
+
+      const existing = state.editingOrderId ? state.orders.find((x) => x.id === state.editingOrderId) : null;
+      const orderObj = normalizeOrder({
+        id: existing ? existing.id : generateOrderId(date),
+        date,
+        customerName,
+        phone: existing ? existing.phone : '',
+        eventDate: existing ? existing.eventDate : '',
+        notes,
+        items,
+        total,
+        dpAmount,
+        status,
+        createdAt: existing ? existing.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+
+      if (existing) {
+        const idx = state.orders.findIndex((x) => x.id === existing.id);
+        if (idx >= 0) state.orders[idx] = orderObj;
+      } else {
+        state.orders.unshift(orderObj);
+      }
+
+      sortOrders();
+      saveLocalState();
+      refreshAllViews();
+      resetOrderForm();
+
+      if (openNotaAfter) {
+        openNotaModal(orderObj.id);
+      } else {
+        switchTab('orders');
+      }
+
+      showToast(existing ? `Order ${orderObj.id} diperbarui!` : `Order ${customerName} (${formatRupiah(orderObj.total)}) tersimpan!`, 'success');
+
+      if (state.gsheetUrl) {
+        try {
+          const res = await gsheetPost({ action: 'saveOrder', order: orderObj });
+          if (!res || res.ok === false) throw new Error('Gagal');
+          state.lastSyncAt = Date.now();
+          safeSetStorage(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
+        } catch (e) {
+          enqueuePendingAction({ action: 'saveOrder', order: orderObj });
+          showToast('Tersimpan lokal & masuk antrean sinkron otomatis.', 'info');
+        }
+        updateConnectionUI();
+      }
     }
 
     /*************************************************************************
-     * 9. DAFTAR ORDERAN & UPDATE PEMBAYARAN
+     * 9. DAFTAR ORDERAN, FILTER, HAPUS & MODAL UPDATE PEMBAYARAN
      *************************************************************************/
+    function getStatusBadgeHtml(status) {
+      if (status === 'Lunas') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">Lunas</span>';
+      }
+      if (status === 'DP') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">DP</span>';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">Belum Bayar</span>';
+    }
+
     function populateMonthFilter() {
       const sel = document.getElementById('filter-month');
       if (!sel) return;
       const cur = sel.value || 'ALL';
-      const months = [...new Set(state.orders.map((o) => (o.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
-      sel.innerHTML = `<option value="ALL">Semua Bulan</option>` + months.map((m) => {
-        const [y, mm] = m.split('-').map(Number);
-        return `<option value="${m}">${MONTH_LONG[mm - 1] || m} ${y}</option>`;
-      }).join('');
-      if (months.includes(cur)) sel.value = cur;
+      const months = [...new Set(state.orders.map((o) => o.date.slice(0, 7)))].sort((a, b) => b.localeCompare(a));
+      sel.innerHTML = `<option value="ALL">Semua Bulan</option>` +
+        months.map((ym) => `<option value="${ym}">${escapeHtml(getMonthLabel(ym))}</option>`).join('');
+      if (cur === 'ALL' || months.includes(cur)) sel.value = cur;
     }
 
-    function renderOrdersList() {
-      const search = (document.getElementById('filter-search').value || '').toLowerCase().trim();
-      const status = document.getElementById('filter-status').value;
-      const month = document.getElementById('filter-month').value;
+    function getFilteredOrders() {
+      const q = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+      const st = document.getElementById('filter-status')?.value || 'ALL';
+      const m = document.getElementById('filter-month')?.value || 'ALL';
 
-      const filtered = state.orders.filter((o) => {
-        if (month !== 'ALL' && (o.date || '').slice(0, 7) !== month) return false;
-        if (status === 'UNPAID_ALL' && o.remaining <= 0) return false;
-        if (status !== 'ALL' && status !== 'UNPAID_ALL' && o.status !== status) return false;
-        if (search) {
-          const hay = `${o.id} ${o.customerName} ${o.notes} ${(o.items || []).map((i) => i.name).join(' ')}`.toLowerCase();
-          if (!hay.includes(search)) return false;
+      return state.orders.filter((o) => {
+        if (st === 'UNPAID_ALL' && o.remaining <= 0) return false;
+        if (st !== 'ALL' && st !== 'UNPAID_ALL' && o.status !== st) return false;
+        if (m !== 'ALL' && !o.date.startsWith(m)) return false;
+        if (q) {
+          const itemTxt = (o.items || []).map((i) => i.name).join(' ');
+          const hay = `${o.id} ${o.customerName} ${o.notes} ${itemTxt} ${formatDateID(o.date)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
         return true;
       });
+    }
 
-      const sumTotal = filtered.reduce((s, o) => s + o.total, 0);
-      const sumPaid = filtered.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0);
-      const sumRem = filtered.reduce((s, o) => s + o.remaining, 0);
-
-      document.getElementById('orders-summary-strip').innerHTML = `
-        <div class="bg-white rounded-2xl p-3 border border-orange-100"><p class="text-[10px] font-bold text-stone-400">Jumlah Order</p><p class="text-sm font-extrabold text-stone-800">${filtered.length} order</p></div>
-        <div class="bg-white rounded-2xl p-3 border border-orange-100"><p class="text-[10px] font-bold text-stone-400">Total Omzet</p><p class="text-sm font-extrabold text-[#B31B0E]">${formatRupiah(sumTotal)}</p></div>
-        <div class="bg-white rounded-2xl p-3 border border-orange-100"><p class="text-[10px] font-bold text-stone-400">Sudah Masuk</p><p class="text-sm font-extrabold text-emerald-700">${formatRupiah(sumPaid)}</p></div>
-        <div class="bg-white rounded-2xl p-3 border border-orange-100"><p class="text-[10px] font-bold text-stone-400">Sisa Piutang</p><p class="text-sm font-extrabold text-rose-600">${formatRupiah(sumRem)}</p></div>
-      `;
+    function renderOrdersList() {
+      const list = getFilteredOrders();
+      const strip = document.getElementById('orders-summary-strip');
+      if (strip) {
+        const sumTotal = list.reduce((s, o) => s + o.total, 0);
+        const sumPaid = list.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0);
+        const sumRem = list.reduce((s, o) => s + o.remaining, 0);
+        strip.innerHTML = `
+          <div class="rounded-2xl bg-white border border-orange-100 p-3 text-center"><p class="text-[10px] font-bold text-stone-400">Order</p><b class="text-sm text-stone-900">${list.length}</b></div>
+          <div class="rounded-2xl bg-white border border-orange-100 p-3 text-center"><p class="text-[10px] font-bold text-stone-400">Total Omzet</p><b class="text-sm text-[#B31B0E]">${formatRupiah(sumTotal)}</b></div>
+          <div class="rounded-2xl bg-white border border-emerald-100 p-3 text-center"><p class="text-[10px] font-bold text-emerald-600">Dibayar</p><b class="text-sm text-emerald-700">${formatRupiah(sumPaid)}</b></div>
+          <div class="rounded-2xl bg-white border border-rose-100 p-3 text-center"><p class="text-[10px] font-bold text-rose-500">Sisa</p><b class="text-sm text-rose-700">${formatRupiah(sumRem)}</b></div>
+        `;
+      }
 
       const box = document.getElementById('orders-list-container');
-      if (filtered.length === 0) {
-        box.innerHTML = `<div class="bg-white rounded-3xl p-10 text-center border border-orange-100 text-stone-400">
-          <i class="fa-solid fa-box-open text-4xl mb-2"></i>
-          <p class="text-sm font-bold text-stone-500">Tidak ada orderan yang cocok dengan filter.</p>
-        </div>`;
+      if (!box) return;
+      if (list.length === 0) {
+        box.innerHTML = `
+          <div class="bg-white rounded-3xl border border-orange-100 p-10 text-center space-y-2">
+            <i class="fa-solid fa-box-open text-3xl text-stone-300"></i>
+            <p class="text-sm font-bold text-stone-600">Tidak ada orderan yang cocok</p>
+            <p class="text-xs text-stone-400">Coba ubah kata kunci pencarian atau tambah orderan baru.</p>
+          </div>`;
         return;
       }
 
-      box.innerHTML = filtered.map((o) => {
-        const itemsHtml = (o.items || []).map((i) =>
-          `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/70 text-[11px] font-semibold text-stone-700">
-            ${escapeHtml(i.name)} <b class="text-[#B31B0E]">${i.qty} ${escapeHtml(i.unit)}</b> <span class="text-stone-400">@${formatRupiah(i.price)}</span>
-          </span>`
-        ).join('');
+      box.innerHTML = list.map((o) => {
         const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
         return `
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-orange-100 shadow-card space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-              <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-base font-extrabold text-stone-900">${escapeHtml(o.customerName)}</h3>
-                  ${statusBadgeHtml(o.status)}
-                  <span class="text-[10px] font-mono text-stone-400">${escapeHtml(o.id)}</span>
+                  <h3 class="font-extrabold text-stone-900 text-sm sm:text-base">${escapeHtml(o.customerName)}</h3>
+                  ${getStatusBadgeHtml(o.status)}
                 </div>
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-stone-500 font-medium">
-                  <span><i class="fa-regular fa-calendar mr-1 text-[#B31B0E]/70"></i>${formatDateID(o.date)}</span>
-                  ${o.notes ? `<span class="italic text-stone-500"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHtml(o.notes)}</span>` : ''}
-                </div>
-                <div class="flex flex-wrap gap-1.5 pt-1">${itemsHtml}</div>
+                <p class="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                  <span><i class="fa-regular fa-calendar mr-1 text-[#B31B0E]"></i><b>${formatDateID(o.date)}</b></span>
+                  <span class="font-mono text-stone-400">${escapeHtml(o.id)}</span>
+                </p>
               </div>
-
-              <div class="sm:text-right shrink-0 space-y-0.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-stone-100">
-                <p class="text-[10px] font-bold text-stone-400 uppercase">Total Tagihan</p>
-                <p class="text-lg font-extrabold text-[#B31B0E]">${formatRupiah(o.total)}</p>
-                <p class="text-[11px] font-semibold text-emerald-700">Dibayar: ${formatRupiah(paid)}</p>
-                ${o.remaining > 0 ? `<p class="text-[11px] font-extrabold text-rose-600">Sisa: ${formatRupiah(o.remaining)}</p>` : ''}
+              <div class="text-right shrink-0">
+                <p class="text-base sm:text-lg font-extrabold text-[#B31B0E]">${formatRupiah(o.total)}</p>
+                ${o.remaining > 0
+                  ? `<p class="text-[11px] font-bold text-rose-600">DP ${formatRupiah(paid)} · Sisa ${formatRupiah(o.remaining)}</p>`
+                  : `<p class="text-[11px] font-bold text-emerald-700">Lunas ${formatRupiah(paid)}</p>`}
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-100">
-              ${o.remaining > 0 ? `
-                <button type="button" onclick="openPaymentModal('${escapeHtml(o.id)}')"
-                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
-                  <i class="fa-solid fa-money-bill-wave mr-1"></i> Bayar / Lunasi
-                </button>` : ''}
+            <div class="rounded-2xl bg-stone-50 border border-stone-100 p-3 space-y-1">
+              ${(o.items || []).map((it) => `
+                <div class="flex justify-between gap-2 text-xs">
+                  <span class="text-stone-700"><b>${it.qty} ${escapeHtml(it.unit)}</b> ${escapeHtml(it.name)} <span class="text-stone-400">@${formatRupiah(it.price)}</span></span>
+                  <b class="text-stone-800 shrink-0">${formatRupiah(it.qty * it.price)}</b>
+                </div>
+              `).join('')}
+              ${o.notes ? `<p class="text-[11px] italic text-stone-500 pt-1.5 border-t border-stone-200/70"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHtml(o.notes)}</p>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <button type="button" onclick="openNotaModal('${escapeHtml(o.id)}')"
-                class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition">
-                <i class="fa-solid fa-receipt mr-1"></i> Nota
+                class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition">
+                <i class="fa-solid fa-receipt mr-1"></i>Nota / WA
+              </button>
+              <button type="button" onclick="openPaymentModal('${escapeHtml(o.id)}')"
+                class="px-3 py-1.5 rounded-xl ${o.remaining > 0 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'} text-xs font-bold transition">
+                <i class="fa-solid fa-wallet mr-1"></i>${o.remaining > 0 ? 'Bayar / Lunasi' : 'Ubah Bayar'}
               </button>
               <button type="button" onclick="editOrder('${escapeHtml(o.id)}')"
-                class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">
-                <i class="fa-solid fa-pen mr-1"></i> Edit
+                class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition">
+                <i class="fa-solid fa-pen mr-1"></i>Edit
               </button>
-              <button type="button" onclick="deleteOrder('${escapeHtml(o.id)}')"
-                class="ml-auto px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold transition">
+              <button type="button" onclick="confirmDeleteOrder('${escapeHtml(o.id)}')"
+                class="ml-auto px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
@@ -2359,17 +2431,58 @@
       }).join('');
     }
 
+    function openOrdersFilteredByCustomer(name) {
+      document.getElementById('filter-search').value = name || '';
+      document.getElementById('filter-status').value = 'ALL';
+      document.getElementById('filter-month').value = 'ALL';
+      switchTab('orders');
+    }
+
+    function openOrdersFilteredByMonth(ym) {
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-status').value = 'ALL';
+      populateMonthFilter();
+      document.getElementById('filter-month').value = ym || 'ALL';
+      switchTab('orders');
+    }
+
+    function confirmDeleteOrder(id) {
+      const o = state.orders.find((x) => x.id === id);
+      if (!o) return;
+      openConfirmModal(
+        'Hapus Orderan?',
+        `Orderan ${o.customerName} (${o.id}) senilai ${formatRupiah(o.total)} akan dihapus permanen.`,
+        async () => {
+          state.orders = state.orders.filter((x) => x.id !== id);
+          saveLocalState();
+          refreshAllViews();
+          showToast(`Orderan ${o.id} dihapus.`, 'info');
+          if (state.gsheetUrl) {
+            try {
+              const res = await gsheetPost({ action: 'deleteOrder', id });
+              if (!res || res.ok === false) throw new Error('Gagal');
+            } catch (e) {
+              enqueuePendingAction({ action: 'deleteOrder', id });
+            }
+            updateConnectionUI();
+          }
+        },
+        'Hapus',
+        'fa-trash-can'
+      );
+    }
+
     function openPaymentModal(id) {
       const o = state.orders.find((x) => x.id === id);
       if (!o) return;
       state.activePaymentOrderId = id;
       const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
-      document.getElementById('pay-modal-title').textContent = `Bayar — ${o.customerName}`;
+      document.getElementById('pay-modal-title').textContent = `Pembayaran · ${o.customerName}`;
       document.getElementById('pay-modal-subtitle').textContent = `${o.id} · ${formatDateID(o.date)}`;
       document.getElementById('pay-modal-total').textContent = formatRupiah(o.total);
       document.getElementById('pay-modal-paid').textContent = formatRupiah(paid);
       document.getElementById('pay-modal-remaining').textContent = formatRupiah(o.remaining);
-      document.getElementById('pay-modal-amount').value = o.total;
+      document.getElementById('pay-modal-amount').value = paid;
       document.getElementById('modal-payment').classList.remove('hidden');
     }
 
@@ -2385,392 +2498,480 @@
     async function savePaymentUpdate() {
       const o = state.orders.find((x) => x.id === state.activePaymentOrderId);
       if (!o) return;
-      const newPaid = Math.min(o.total, Math.max(0, Number(document.getElementById('pay-modal-amount').value) || 0));
-      o.dpAmount = newPaid;
-      o.remaining = Math.max(0, o.total - newPaid);
-      o.status = newPaid >= o.total ? 'Lunas' : (newPaid > 0 ? 'DP' : 'Belum Bayar');
+      const rawVal = Math.max(0, Number(document.getElementById('pay-modal-amount').value) || 0);
+      const paid = Math.min(o.total, rawVal);
+      o.dpAmount = paid;
+      o.remaining = Math.max(0, o.total - paid);
+      o.status = (o.total > 0 && paid >= o.total) ? 'Lunas' : (paid > 0 ? 'DP' : 'Belum Bayar');
       o.updatedAt = new Date().toISOString();
 
-      closeModal('modal-payment');
       saveLocalState();
       refreshAllViews();
+      closeModal('modal-payment');
+      showToast(`Status pembayaran ${o.customerName}: ${o.status}!`, 'success');
 
       if (state.gsheetUrl) {
-        if (!navigator.onLine) {
-          enqueuePendingAction({ action: 'saveOrder', order: o });
-          updateConnectionUI();
-          showToast(`Offline: pembayaran ${o.customerName} disimpan & akan sinkron otomatis.`, 'warning');
-          return;
-        }
-        state.isSyncing = true;
-        updateConnectionUI();
         try {
           const res = await gsheetPost({ action: 'saveOrder', order: o });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'Gagal sinkron');
-          state.lastSyncAt = Date.now();
-          safeStorageSet(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
-          showToast(`Status pembayaran ${o.customerName} diperbarui menjadi ${o.status}!`, 'success');
-        } catch (err) {
+          if (!res || res.ok === false) throw new Error('Gagal');
+        } catch (e) {
           enqueuePendingAction({ action: 'saveOrder', order: o });
-          showToast('Tersimpan lokal, masuk antrean sinkron otomatis.', 'warning');
-        } finally {
-          state.isSyncing = false;
-          updateConnectionUI();
         }
-      } else {
-        showToast(`Status pembayaran diperbarui menjadi ${o.status}!`, 'success');
+        updateConnectionUI();
       }
     }
 
     /*************************************************************************
-     * 10. REKAP LAPORAN (PEMESAN, TANGGAL, BULAN, TAHUN)
+     * 10. REKAP LAPORAN (PER PEMESAN, PER TANGGAL, PER BULAN & PER TAHUN)
      *************************************************************************/
     function setRecapSub(sub) {
       state.activeRecapSub = sub;
-      renderRecapView();
-    }
-
-    function shiftRecapDate(delta) {
-      state.selectedRecapDate = shiftDateStr(state.selectedRecapDate || getTodayStr(), delta);
-      renderRecapView();
-    }
-
-    function filterOrdersByCustomer(name) {
-      document.getElementById('filter-search').value = name;
-      document.getElementById('filter-status').value = 'ALL';
-      document.getElementById('filter-month').value = 'ALL';
-      switchTab('orders');
-    }
-
-    function renderRecapView() {
-      const subColors = {
+      const activeGradients = {
         customer: 'bg-gradient-to-r from-violet-500 to-purple-600',
         date: 'bg-gradient-to-r from-amber-500 to-orange-500',
         month: 'bg-gradient-to-r from-emerald-500 to-teal-600',
         year: 'bg-gradient-to-r from-sky-500 to-blue-600'
       };
       document.querySelectorAll('.recap-sub-btn').forEach((btn) => {
-        const s = btn.dataset.recapSub;
-        const active = s === state.activeRecapSub;
+        const key = btn.dataset.recapSub;
+        const isActive = key === sub;
         btn.className = `recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition ${
-          active ? `active ${subColors[s]}` : 'border-orange-100 bg-white text-stone-600 hover:bg-orange-50'
+          isActive
+            ? `active ${activeGradients[key] || 'bg-emerald-600'}`
+            : 'border-orange-100 bg-white text-stone-600 hover:bg-orange-50/50'
+        }`;
+      });
+      renderRecap();
+    }
+
+    function renderRecap() {
+      const sub = state.activeRecapSub || 'customer';
+      // Sinkronkan warna tombol aktif
+      const activeGradients = {
+        customer: 'bg-gradient-to-r from-violet-500 to-purple-600',
+        date: 'bg-gradient-to-r from-amber-500 to-orange-500',
+        month: 'bg-gradient-to-r from-emerald-500 to-teal-600',
+        year: 'bg-gradient-to-r from-sky-500 to-blue-600'
+      };
+      document.querySelectorAll('.recap-sub-btn').forEach((btn) => {
+        const key = btn.dataset.recapSub;
+        btn.className = `recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition ${
+          key === sub
+            ? `active ${activeGradients[key] || 'bg-emerald-600'}`
+            : 'border-orange-100 bg-white text-stone-600 hover:bg-orange-50/50'
         }`;
       });
 
-      if (state.activeRecapSub === 'customer') renderRecapCustomer();
-      else if (state.activeRecapSub === 'date') renderRecapDate();
-      else if (state.activeRecapSub === 'month') renderRecapMonth();
-      else renderRecapYear();
+      if (sub === 'customer') renderRecapCustomer();
+      else if (sub === 'date') renderRecapDate();
+      else if (sub === 'month') renderRecapMonth();
+      else if (sub === 'year') renderRecapYear();
     }
 
     function renderRecapCustomer() {
-      const map = {};
+      const map = new Map();
       state.orders.forEach((o) => {
-        const key = (o.customerName || 'Tanpa Nama').trim();
-        if (!map[key]) map[key] = { name: key, count: 0, qty: 0, total: 0, paid: 0, remaining: 0 };
-        map[key].count++;
-        map[key].qty += o.totalQty || 0;
-        map[key].total += o.total;
-        map[key].paid += o.status === 'Lunas' ? o.total : o.dpAmount;
-        map[key].remaining += o.remaining;
+        const key = o.customerName.trim().toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, { name: o.customerName, count: 0, qty: 0, total: 0, paid: 0, rem: 0, lastDate: o.date });
+        }
+        const g = map.get(key);
+        g.count += 1;
+        g.qty += (o.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+        g.total += o.total;
+        g.paid += o.status === 'Lunas' ? o.total : o.dpAmount;
+        g.rem += o.remaining;
+        if (o.date > g.lastDate) g.lastDate = o.date;
       });
-      const list = Object.values(map).sort((a, b) => b.remaining - a.remaining || b.total - a.total);
+      const rows = [...map.values()].sort((a, b) => b.total - a.total);
+
       state.lastRecapExport = {
+        filename: `Maira-Cake-Rekap-Pemesan-${getTodayStr()}.xlsx`,
         sheetName: 'Rekap Per Pemesan',
-        headers: ['Nama Pemesan', 'Jumlah Order', 'Total Qty', 'Total Belanja', 'Sudah Dibayar', 'Sisa Belum Lunas'],
-        rows: list.map((c) => [c.name, c.count, c.qty, c.total, c.paid, c.remaining]),
-        colWidths: [24, 14, 12, 18, 18, 18]
+        headers: ['No', 'Nama Pemesan', 'Jumlah Order', 'Total Item', 'Total Omzet (Rp)', 'Sudah Dibayar (Rp)', 'Sisa (Rp)', 'Order Terakhir'],
+        rows: rows.map((r, i) => [i + 1, r.name, r.count, r.qty, r.total, r.paid, r.rem, formatDateID(r.lastDate)]),
+        totalsRow: ['', 'TOTAL', rows.reduce((s, r) => s + r.count, 0), rows.reduce((s, r) => s + r.qty, 0), rows.reduce((s, r) => s + r.total, 0), rows.reduce((s, r) => s + r.paid, 0), rows.reduce((s, r) => s + r.rem, 0), '']
       };
 
-      const el = document.getElementById('recap-content');
-      if (list.length === 0) {
-        el.innerHTML = `<div class="bg-white rounded-3xl p-10 text-center border border-orange-100 text-stone-400 text-sm font-bold">Belum ada data orderan.</div>`;
+      const box = document.getElementById('recap-content');
+      if (!rows.length) {
+        box.innerHTML = '<div class="bg-white rounded-3xl p-8 text-center text-xs text-stone-400 border border-orange-100">Belum ada data orderan.</div>';
         return;
       }
-      el.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + list.map((c) => `
-        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-orange-100 shadow-card space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 font-extrabold text-sm flex items-center justify-center shrink-0">
-                ${escapeHtml(c.name.slice(0, 2).toUpperCase())}
-              </span>
-              <div class="min-w-0">
-                <h4 class="font-extrabold text-stone-900 truncate">${escapeHtml(c.name)}</h4>
-                <p class="text-[11px] text-stone-500 font-medium">${c.count} pesanan · ${c.qty} item total</p>
-              </div>
-            </div>
-            <button type="button" onclick="filterOrdersByCustomer('${escapeHtml(c.name)}')"
-              class="px-3 py-1.5 rounded-xl bg-violet-50 text-violet-700 text-[11px] font-bold hover:bg-violet-100 shrink-0">
-              Riwayat
-            </button>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center pt-2 border-t border-stone-100">
-            <div><p class="text-[10px] text-stone-400 font-bold">Total</p><p class="text-xs font-extrabold text-stone-800">${formatRupiah(c.total)}</p></div>
-            <div><p class="text-[10px] text-stone-400 font-bold">Dibayar</p><p class="text-xs font-extrabold text-emerald-700">${formatRupiah(c.paid)}</p></div>
-            <div><p class="text-[10px] text-stone-400 font-bold">Sisa</p><p class="text-xs font-extrabold ${c.remaining > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(c.remaining)}</p></div>
+
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-violet-50 text-violet-950 font-extrabold border-b border-violet-100">
+                <tr>
+                  <th class="px-4 py-3">Pemesan</th>
+                  <th class="px-3 py-3 text-center">Order</th>
+                  <th class="px-3 py-3 text-center">Item</th>
+                  <th class="px-3 py-3 text-right">Total Omzet</th>
+                  <th class="px-3 py-3 text-right">Dibayar</th>
+                  <th class="px-3 py-3 text-right">Sisa</th>
+                  <th class="px-3 py-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${rows.map((r) => `
+                  <tr class="hover:bg-orange-50/40">
+                    <td class="px-4 py-3 font-extrabold text-stone-800">${escapeHtml(r.name)}<div class="text-[10px] text-stone-400 font-medium">Terakhir: ${formatDateID(r.lastDate)}</div></td>
+                    <td class="px-3 py-3 text-center font-bold">${r.count}x</td>
+                    <td class="px-3 py-3 text-center font-semibold text-stone-600">${r.qty}</td>
+                    <td class="px-3 py-3 text-right font-extrabold text-[#B31B0E]">${formatRupiah(r.total)}</td>
+                    <td class="px-3 py-3 text-right font-bold text-emerald-700">${formatRupiah(r.paid)}</td>
+                    <td class="px-3 py-3 text-right font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(r.rem)}</td>
+                    <td class="px-3 py-3 text-center">
+                      <button type="button" onclick="openOrdersFilteredByCustomer('${escapeHtml(r.name.replace(/'/g, "\\'"))}')" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold text-[11px]">Detail</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         </div>
-      `).join('') + `</div>`;
+      `;
+    }
+
+    function setRecapDate(val) {
+      state.selectedRecapDate = normalizeDateStr(val);
+      renderRecapDate();
     }
 
     function renderRecapDate() {
-      if (!state.selectedRecapDate) state.selectedRecapDate = getTodayStr();
-      const map = {};
-      state.orders.forEach((o) => {
-        const d = o.date || getTodayStr();
-        if (!map[d]) map[d] = { date: d, count: 0, qty: 0, total: 0, paid: 0, remaining: 0 };
-        map[d].count++;
-        map[d].qty += o.totalQty || 0;
-        map[d].total += o.total;
-        map[d].paid += o.status === 'Lunas' ? o.total : o.dpAmount;
-        map[d].remaining += o.remaining;
-      });
-      const dateList = Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
-      state.lastRecapExport = {
-        sheetName: 'Rekap Per Tanggal',
-        headers: ['Tanggal', 'Jumlah Order', 'Total Qty', 'Total Omzet', 'Sudah Dibayar', 'Sisa Belum Lunas'],
-        rows: dateList.map((d) => [formatDateDMY(d.date), d.count, d.qty, d.total, d.paid, d.remaining]),
-        colWidths: [16, 14, 12, 18, 18, 18]
-      };
+      const selDate = state.selectedRecapDate || getTodayStr();
+      const dayOrders = state.orders.filter((o) => o.date === selDate);
 
-      const selOrders = state.orders.filter((o) => o.date === state.selectedRecapDate);
-      const selTotal = selOrders.reduce((s, o) => s + o.total, 0);
-      const selPaid = selOrders.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0);
-      const selRem = selOrders.reduce((s, o) => s + o.remaining, 0);
-
-      // Rekap produksi kue harian
-      const prodMap = {};
-      selOrders.forEach((o) => {
+      // Ringkasan produksi kue harian
+      const prodMap = new Map();
+      dayOrders.forEach((o) => {
         (o.items || []).forEach((it) => {
-          const k = `${it.name}__${it.unit}`;
-          if (!prodMap[k]) prodMap[k] = { name: it.name, unit: it.unit, qty: 0, total: 0 };
-          prodMap[k].qty += it.qty;
-          prodMap[k].total += it.qty * it.price;
+          const key = `${it.name.toLowerCase()}__${it.unit.toLowerCase()}`;
+          if (!prodMap.has(key)) prodMap.set(key, { name: it.name, unit: it.unit, qty: 0, total: 0 });
+          const p = prodMap.get(key);
+          p.qty += Number(it.qty) || 0;
+          p.total += (Number(it.qty) || 0) * (Number(it.price) || 0);
         });
       });
-      const prodList = Object.values(prodMap).sort((a, b) => b.qty - a.qty);
+      const prodRows = [...prodMap.values()].sort((a, b) => b.qty - a.qty);
+
+      // Riwayat semua tanggal
+      const allMap = new Map();
+      state.orders.forEach((o) => {
+        if (!allMap.has(o.date)) allMap.set(o.date, { date: o.date, count: 0, total: 0, paid: 0, rem: 0 });
+        const d = allMap.get(o.date);
+        d.count += 1;
+        d.total += o.total;
+        d.paid += o.status === 'Lunas' ? o.total : o.dpAmount;
+        d.rem += o.remaining;
+      });
+      const allDates = [...allMap.values()].sort((a, b) => b.date.localeCompare(a.date));
+
+      state.lastRecapExport = {
+        filename: `Maira-Cake-Rekap-Tanggal-${getTodayStr()}.xlsx`,
+        sheetName: 'Rekap Per Tanggal',
+        headers: ['No', 'Tanggal', 'Jumlah Order', 'Total Omzet (Rp)', 'Sudah Dibayar (Rp)', 'Sisa (Rp)'],
+        rows: allDates.map((d, i) => [i + 1, formatDateID(d.date), d.count, d.total, d.paid, d.rem]),
+        totalsRow: ['', 'TOTAL', allDates.reduce((s, d) => s + d.count, 0), allDates.reduce((s, d) => s + d.total, 0), allDates.reduce((s, d) => s + d.paid, 0), allDates.reduce((s, d) => s + d.rem, 0)]
+      };
+
+      const dayTotal = dayOrders.reduce((s, o) => s + o.total, 0);
+      const dayPaid = dayOrders.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0);
+      const dayRem = dayOrders.reduce((s, o) => s + o.remaining, 0);
 
       document.getElementById('recap-content').innerHTML = `
-        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="font-extrabold text-stone-800 text-sm sm:text-base">Detail Rekap Tanggal</h3>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="shiftRecapDate(-1)" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold"><i class="fa-solid fa-chevron-left"></i></button>
-              <div class="relative flex items-center px-3 py-2 min-w-[140px] rounded-xl border border-orange-200 bg-orange-50 font-bold text-xs sm:text-sm text-stone-800">
-                <i class="fa-regular fa-calendar text-orange-500 mr-2 shrink-0"></i>
-                <span class="select-none flex-1 text-center">${formatDateDMY(state.selectedRecapDate)}</span>
-                <input type="date" value="${state.selectedRecapDate}" onchange="state.selectedRecapDate=this.value; renderRecapView();" onclick="try{this.showPicker && this.showPicker();}catch(e){}"
-                  aria-label="Pilih Tanggal Rekap"
-                  class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
-              </div>
-              <button type="button" onclick="shiftRecapDate(1)" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold"><i class="fa-solid fa-chevron-right"></i></button>
+        <div class="bg-white rounded-3xl p-4 border border-orange-100 shadow-card flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-extrabold text-stone-700">Pilih Tanggal:</span>
+            <div class="relative flex items-center px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/60 min-w-[165px]">
+              <i class="fa-regular fa-calendar text-amber-700 text-xs mr-2"></i>
+              <span class="text-xs font-extrabold text-stone-800 flex-1">${formatDateID(selDate)}</span>
+              <i class="fa-solid fa-chevron-down text-stone-400 text-[10px] ml-2"></i>
+              <input type="date" value="${selDate}" onchange="setRecapDate(this.value)" onclick="try{this.showPicker && this.showPicker();}catch(e){}"
+                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
             </div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/70"><p class="text-[10px] font-bold text-amber-700">Orderan</p><p class="text-base font-extrabold text-stone-900">${selOrders.length}</p></div>
-            <div class="p-3 rounded-2xl bg-orange-50 border border-orange-200/70"><p class="text-[10px] font-bold text-orange-700">Omzet</p><p class="text-base font-extrabold text-[#B31B0E]">${formatRupiah(selTotal)}</p></div>
-            <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200/70"><p class="text-[10px] font-bold text-emerald-700">Masuk</p><p class="text-base font-extrabold text-emerald-700">${formatRupiah(selPaid)}</p></div>
-            <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200/70"><p class="text-[10px] font-bold text-rose-700">Sisa</p><p class="text-base font-extrabold text-rose-600">${formatRupiah(selRem)}</p></div>
-          </div>
-
-          <div class="space-y-2">
-            <h4 class="text-xs font-extrabold text-stone-700 uppercase tracking-wide"><i class="fa-solid fa-cake-candles text-orange-500 mr-1.5"></i>Total Produksi Kue (${formatDateDMY(state.selectedRecapDate)})</h4>
-            ${prodList.length === 0 ? `<p class="text-xs text-stone-400 italic py-2">Tidak ada orderan pada tanggal ini.</p>` : `
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                ${prodList.map((p) => `
-                  <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-stone-50 border border-stone-200/80 text-xs">
-                    <span class="font-bold text-stone-800">${escapeHtml(p.name)}</span>
-                    <span class="font-extrabold text-[#B31B0E]">${p.qty} ${escapeHtml(p.unit)}</span>
-                  </div>
-                `).join('')}
-              </div>
-            `}
+          <div class="flex gap-2">
+            <button type="button" onclick="setRecapDate('${getTodayStr()}')" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-[11px] font-bold hover:bg-amber-200">Hari Ini</button>
           </div>
         </div>
 
-        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card overflow-x-auto">
-          <h3 class="font-extrabold text-stone-800 text-sm mb-3">Riwayat Semua Tanggal</h3>
-          <table class="w-full text-xs text-left min-w-[520px]">
-            <thead>
-              <tr class="text-stone-400 border-b border-stone-200">
-                <th class="py-2 pr-3">Tanggal</th><th class="py-2 px-2 text-center">Order</th><th class="py-2 px-2 text-center">Qty</th><th class="py-2 px-2 text-right">Omzet</th><th class="py-2 px-2 text-right">Masuk</th><th class="py-2 pl-2 text-right">Sisa</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-stone-100">
-              ${dateList.map((d) => `
-                <tr class="hover:bg-orange-50/50 cursor-pointer" onclick="state.selectedRecapDate='${d.date}'; renderRecapView();">
-                  <td class="py-2.5 pr-3 font-bold text-stone-800">${formatDateDMY(d.date)}</td>
-                  <td class="py-2.5 px-2 text-center font-semibold">${d.count}</td>
-                  <td class="py-2.5 px-2 text-center font-semibold">${d.qty}</td>
-                  <td class="py-2.5 px-2 text-right font-extrabold text-[#B31B0E]">${formatRupiah(d.total)}</td>
-                  <td class="py-2.5 px-2 text-right font-bold text-emerald-700">${formatRupiah(d.paid)}</td>
-                  <td class="py-2.5 pl-2 text-right font-bold ${d.remaining > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(d.remaining)}</td>
-                </tr>
-              `).join('') || `<tr><td colspan="6" class="py-6 text-center text-stone-400">Belum ada data.</td></tr>`}
-            </tbody>
-          </table>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Orderan</p><b class="text-lg text-stone-900">${dayOrders.length}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Omzet Tanggal</p><b class="text-lg text-[#B31B0E]">${formatRupiah(dayTotal)}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-card"><p class="text-[10px] font-bold text-emerald-600">Dibayar</p><b class="text-lg text-emerald-700">${formatRupiah(dayPaid)}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-rose-100 shadow-card"><p class="text-[10px] font-bold text-rose-500">Sisa</p><b class="text-lg text-rose-700">${formatRupiah(dayRem)}</b></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-5 bg-white rounded-3xl p-4 border border-orange-100 shadow-card space-y-2.5">
+            <h4 class="text-xs font-extrabold text-stone-800 flex items-center gap-2">
+              <i class="fa-solid fa-fire-burner text-amber-500"></i> Total Produksi Kue (${formatDateID(selDate)})
+            </h4>
+            ${prodRows.length ? prodRows.map((p) => `
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-100 text-xs">
+                <b class="text-stone-800">${escapeHtml(p.name)}</b>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-extrabold text-[11px]">${p.qty} ${escapeHtml(p.unit)}</span>
+              </div>
+            `).join('') : '<p class="text-xs text-stone-400 italic py-4 text-center">Tidak ada pesanan di tanggal ini.</p>'}
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-3xl p-4 border border-orange-100 shadow-card space-y-2.5">
+            <h4 class="text-xs font-extrabold text-stone-800">Daftar Order (${formatDateID(selDate)})</h4>
+            ${dayOrders.length ? dayOrders.map((o) => `
+              <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-stone-50 border border-stone-100 text-xs">
+                <div class="min-w-0">
+                  <b class="text-stone-800">${escapeHtml(o.customerName)}</b> ${getStatusBadgeHtml(o.status)}
+                  <p class="text-[11px] text-stone-500 truncate">${escapeHtml((o.items || []).map((i) => `${i.name} (${i.qty})`).join(', '))}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <b class="text-[#B31B0E]">${formatRupiah(o.total)}</b>
+                  <button type="button" onclick="openNotaModal('${escapeHtml(o.id)}')" class="px-2 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-bold">Nota</button>
+                </div>
+              </div>
+            `).join('') : '<p class="text-xs text-stone-400 italic py-4 text-center">Belum ada orderan.</p>'}
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+          <div class="px-4 py-3 border-b border-orange-100 bg-orange-50/40 text-xs font-extrabold text-stone-700">Riwayat Semua Tanggal</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-50 text-stone-500 font-bold border-b border-stone-100">
+                <tr><th class="px-4 py-2.5">Tanggal</th><th class="px-3 py-2.5 text-center">Order</th><th class="px-3 py-2.5 text-right">Omzet</th><th class="px-3 py-2.5 text-right">Dibayar</th><th class="px-3 py-2.5 text-right">Sisa</th></tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${allDates.map((d) => `
+                  <tr onclick="setRecapDate('${d.date}')" class="cursor-pointer hover:bg-amber-50/60 ${d.date === selDate ? 'bg-amber-50' : ''}">
+                    <td class="px-4 py-2.5 font-extrabold text-stone-800">${formatDateID(d.date)}</td>
+                    <td class="px-3 py-2.5 text-center font-bold">${d.count}x</td>
+                    <td class="px-3 py-2.5 text-right font-extrabold text-[#B31B0E]">${formatRupiah(d.total)}</td>
+                    <td class="px-3 py-2.5 text-right font-bold text-emerald-700">${formatRupiah(d.paid)}</td>
+                    <td class="px-3 py-2.5 text-right font-bold ${d.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(d.rem)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
+    }
+
+    function changeRecapMonthYear(yr) {
+      state.selectedRecapMonthYear = Number(yr) || new Date().getFullYear();
+      renderRecapMonth();
     }
 
     function renderRecapMonth() {
-      const years = [...new Set([new Date().getFullYear(), ...state.orders.map((o) => Number((o.date || '').slice(0, 4))).filter(Boolean)])].sort((a, b) => b - a);
-      if (!years.includes(state.selectedRecapMonthYear)) state.selectedRecapMonthYear = years[0];
-      const selYear = state.selectedRecapMonthYear;
+      const yearsSet = new Set([new Date().getFullYear(), state.selectedRecapMonthYear]);
+      state.orders.forEach((o) => yearsSet.add(Number(o.date.slice(0, 4))));
+      const years = [...yearsSet].sort((a, b) => b - a);
+      const yr = state.selectedRecapMonthYear || years[0];
 
-      const monthly = Array.from({ length: 12 }, (_, i) => ({
-        idx: i + 1, name: MONTH_LONG[i], short: MONTH_SHORT[i], count: 0, qty: 0, total: 0, paid: 0, remaining: 0
-      }));
-      state.orders.forEach((o) => {
-        const [y, m] = (o.date || '').split('-').map(Number);
-        if (y === selYear && m >= 1 && m <= 12) {
-          const slot = monthly[m - 1];
-          slot.count++;
-          slot.qty += o.totalQty || 0;
-          slot.total += o.total;
-          slot.paid += o.status === 'Lunas' ? o.total : o.dpAmount;
-          slot.remaining += o.remaining;
-        }
+      const rows = MONTH_LONG.map((mName, idx) => {
+        const ym = `${yr}-${pad2(idx + 1)}`;
+        const mOrders = state.orders.filter((o) => o.date.startsWith(ym));
+        return {
+          ym,
+          label: mName,
+          count: mOrders.length,
+          total: mOrders.reduce((s, o) => s + o.total, 0),
+          paid: mOrders.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0),
+          rem: mOrders.reduce((s, o) => s + o.remaining, 0)
+        };
       });
 
+      const yrTotal = rows.reduce((s, r) => s + r.total, 0);
+      const yrPaid = rows.reduce((s, r) => s + r.paid, 0);
+      const yrRem = rows.reduce((s, r) => s + r.rem, 0);
+      const yrCount = rows.reduce((s, r) => s + r.count, 0);
+
       state.lastRecapExport = {
-        sheetName: `Rekap Bulan ${selYear}`,
-        headers: ['Bulan', 'Jumlah Order', 'Total Qty', 'Omzet', 'Sudah Dibayar', 'Sisa Belum Lunas'],
-        rows: monthly.map((m) => [`${m.name} ${selYear}`, m.count, m.qty, m.total, m.paid, m.remaining]),
-        colWidths: [20, 14, 12, 18, 18, 18]
+        filename: `Maira-Cake-Rekap-Bulanan-${yr}.xlsx`,
+        sheetName: `Bulanan ${yr}`,
+        headers: ['Bulan', 'Jumlah Order', 'Total Omzet (Rp)', 'Sudah Dibayar (Rp)', 'Sisa (Rp)'],
+        rows: rows.map((r) => [`${r.label} ${yr}`, r.count, r.total, r.paid, r.rem]),
+        totalsRow: [`TOTAL ${yr}`, yrCount, yrTotal, yrPaid, yrRem]
       };
 
       document.getElementById('recap-content').innerHTML = `
-        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="font-extrabold text-stone-800 text-sm sm:text-base">Grafik Omzet Bulanan (${selYear})</h3>
-            <select onchange="state.selectedRecapMonthYear=Number(this.value); renderRecapView();"
-              class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-extrabold text-emerald-900 outline-none">
-              ${years.map((y) => `<option value="${y}" ${y === selYear ? 'selected' : ''}>Tahun ${y}</option>`).join('')}
+        <div class="bg-white rounded-3xl p-4 border border-orange-100 shadow-card flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-stone-700">Tahun:</span>
+            <select onchange="changeRecapMonthYear(this.value)" class="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-extrabold text-emerald-950 outline-none">
+              ${years.map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
           </div>
+          <div class="flex flex-wrap gap-3 text-xs">
+            <span>Total ${yr}: <b class="text-[#B31B0E]">${formatRupiah(yrTotal)}</b></span>
+            <span>Dibayar: <b class="text-emerald-700">${formatRupiah(yrPaid)}</b></span>
+            <span>Sisa: <b class="text-rose-600">${formatRupiah(yrRem)}</b></span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card">
           <div class="relative h-64 w-full"><canvas id="chart-recap-month"></canvas></div>
         </div>
-        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card overflow-x-auto">
-          <table class="w-full text-xs text-left min-w-[520px]">
-            <thead>
-              <tr class="text-stone-400 border-b border-stone-200">
-                <th class="py-2 pr-3">Bulan</th><th class="py-2 px-2 text-center">Order</th><th class="py-2 px-2 text-center">Qty</th><th class="py-2 px-2 text-right">Omzet</th><th class="py-2 px-2 text-right">Masuk</th><th class="py-2 pl-2 text-right">Sisa</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-stone-100">
-              ${monthly.map((m) => `
-                <tr class="${m.count > 0 ? 'bg-emerald-50/30' : ''}">
-                  <td class="py-2.5 pr-3 font-bold text-stone-800">${m.name}</td>
-                  <td class="py-2.5 px-2 text-center font-semibold">${m.count}</td>
-                  <td class="py-2.5 px-2 text-center font-semibold">${m.qty}</td>
-                  <td class="py-2.5 px-2 text-right font-extrabold text-[#B31B0E]">${formatRupiah(m.total)}</td>
-                  <td class="py-2.5 px-2 text-right font-bold text-emerald-700">${formatRupiah(m.paid)}</td>
-                  <td class="py-2.5 pl-2 text-right font-bold ${m.remaining > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(m.remaining)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-emerald-50 text-emerald-950 font-extrabold border-b border-emerald-100">
+                <tr><th class="px-4 py-3">Bulan</th><th class="px-3 py-3 text-center">Order</th><th class="px-3 py-3 text-right">Omzet</th><th class="px-3 py-3 text-right">Dibayar</th><th class="px-3 py-3 text-right">Sisa</th><th class="px-3 py-3 text-center">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${rows.map((r) => `
+                  <tr class="hover:bg-emerald-50/40 ${r.count === 0 ? 'opacity-50' : ''}">
+                    <td class="px-4 py-2.5 font-extrabold text-stone-800">${r.label} ${yr}</td>
+                    <td class="px-3 py-2.5 text-center font-bold">${r.count}x</td>
+                    <td class="px-3 py-2.5 text-right font-extrabold text-[#B31B0E]">${formatRupiah(r.total)}</td>
+                    <td class="px-3 py-2.5 text-right font-bold text-emerald-700">${formatRupiah(r.paid)}</td>
+                    <td class="px-3 py-2.5 text-right font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(r.rem)}</td>
+                    <td class="px-3 py-2.5 text-center">
+                      ${r.count ? `<button type="button" onclick="openOrdersFilteredByMonth('${r.ym}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px]">Lihat</button>` : '-'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
 
+      renderRecapMonthChart(rows);
+    }
+
+    function renderRecapMonthChart(rows) {
       const canvas = document.getElementById('chart-recap-month');
-      if (canvas && typeof Chart !== 'undefined') {
-        if (state.charts.month) state.charts.month.destroy();
-        state.charts.month = new Chart(canvas, {
-          type: 'bar',
-          data: {
-            labels: monthly.map((m) => m.short),
-            datasets: [
-              { label: 'Omzet', data: monthly.map((m) => m.total), backgroundColor: 'rgba(179,27,14,0.85)', borderRadius: 8 },
-              { label: 'Sudah Dibayar', data: monthly.map((m) => m.paid), backgroundColor: 'rgba(16,185,129,0.85)', borderRadius: 8 }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatRupiah(ctx.raw)}` } } },
-            scales: {
-              y: { beginAtZero: true, ticks: { callback: (v) => v >= 1000 ? (v / 1000) + 'rb' : v, font: { size: 10 } } },
-              x: { grid: { display: false } }
-            }
-          }
-        });
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (state.charts.month) {
+        state.charts.month.destroy();
+        state.charts.month = null;
       }
+      state.charts.month = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: MONTH_SHORT,
+          datasets: [
+            { label: 'Omzet', data: rows.map((r) => r.total), backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 8 },
+            { label: 'Dibayar', data: rows.map((r) => r.paid), backgroundColor: 'rgba(245, 183, 0, 0.85)', borderRadius: 8 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatRupiah(c.parsed.y)}` } } },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: (v) => formatRupiahShort(v), font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 10, weight: 'bold' } } }
+          }
+        }
+      });
+    }
+
+    function jumpToRecapMonthYear(yr) {
+      state.selectedRecapMonthYear = Number(yr);
+      setRecapSub('month');
     }
 
     function renderRecapYear() {
-      const map = {};
+      const map = new Map();
       state.orders.forEach((o) => {
-        const y = (o.date || '').slice(0, 4) || String(new Date().getFullYear());
-        if (!map[y]) map[y] = { year: y, count: 0, customers: new Set(), qty: 0, total: 0, paid: 0, remaining: 0 };
-        map[y].count++;
-        map[y].customers.add(o.customerName);
-        map[y].qty += o.totalQty || 0;
-        map[y].total += o.total;
-        map[y].paid += o.status === 'Lunas' ? o.total : o.dpAmount;
-        map[y].remaining += o.remaining;
+        const y = o.date.slice(0, 4);
+        if (!map.has(y)) map.set(y, { year: y, count: 0, qty: 0, total: 0, paid: 0, rem: 0 });
+        const g = map.get(y);
+        g.count += 1;
+        g.qty += (o.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+        g.total += o.total;
+        g.paid += o.status === 'Lunas' ? o.total : o.dpAmount;
+        g.rem += o.remaining;
       });
-      const list = Object.values(map).sort((a, b) => b.year.localeCompare(a.year));
+      const rows = [...map.values()].sort((a, b) => a.year.localeCompare(b.year));
+
       state.lastRecapExport = {
+        filename: `Maira-Cake-Rekap-Tahunan.xlsx`,
         sheetName: 'Rekap Per Tahun',
-        headers: ['Tahun', 'Jumlah Order', 'Pelanggan Unik', 'Total Qty', 'Omzet', 'Sudah Dibayar', 'Sisa Belum Lunas'],
-        rows: list.map((y) => [y.year, y.count, y.customers.size, y.qty, y.total, y.paid, y.remaining]),
-        colWidths: [12, 14, 16, 12, 18, 18, 18]
+        headers: ['Tahun', 'Jumlah Order', 'Total Item', 'Total Omzet (Rp)', 'Sudah Dibayar (Rp)', 'Sisa (Rp)'],
+        rows: rows.map((r) => [r.year, r.count, r.qty, r.total, r.paid, r.rem]),
+        totalsRow: ['TOTAL', rows.reduce((s, r) => s + r.count, 0), rows.reduce((s, r) => s + r.qty, 0), rows.reduce((s, r) => s + r.total, 0), rows.reduce((s, r) => s + r.paid, 0), rows.reduce((s, r) => s + r.rem, 0)]
       };
 
-      document.getElementById('recap-content').innerHTML = `
-        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card space-y-3">
-          <h3 class="font-extrabold text-stone-800 text-sm sm:text-base">Ringkasan Omzet Tahunan</h3>
+      const box = document.getElementById('recap-content');
+      if (!rows.length) {
+        box.innerHTML = '<div class="bg-white rounded-3xl p-8 text-center text-xs text-stone-400 border border-orange-100">Belum ada data orderan.</div>';
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card">
           <div class="relative h-60 w-full"><canvas id="chart-recap-year"></canvas></div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          ${list.map((y) => `
-            <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-2xl font-extrabold text-sky-700">${y.year}</span>
-                <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">${y.count} order</span>
-              </div>
-              <div class="space-y-1 text-xs">
-                <div class="flex justify-between"><span class="text-stone-500">Pelanggan Unik</span><b>${y.customers.size} orang</b></div>
-                <div class="flex justify-between"><span class="text-stone-500">Total Item Terjual</span><b>${y.qty} item</b></div>
-                <div class="flex justify-between border-t border-stone-100 pt-1.5"><span class="font-bold text-stone-600">Total Omzet</span><b class="text-[#B31B0E]">${formatRupiah(y.total)}</b></div>
-                <div class="flex justify-between"><span class="text-stone-500">Sudah Dibayar</span><b class="text-emerald-700">${formatRupiah(y.paid)}</b></div>
-                <div class="flex justify-between"><span class="text-stone-500">Sisa Piutang</span><b class="text-rose-600">${formatRupiah(y.remaining)}</b></div>
-              </div>
-            </div>
-          `).join('') || `<div class="sm:col-span-3 bg-white rounded-3xl p-8 text-center text-stone-400 text-sm font-bold">Belum ada data.</div>`}
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-sky-50 text-sky-950 font-extrabold border-b border-sky-100">
+                <tr><th class="px-4 py-3">Tahun</th><th class="px-3 py-3 text-center">Order</th><th class="px-3 py-3 text-center">Item</th><th class="px-3 py-3 text-right">Omzet</th><th class="px-3 py-3 text-right">Dibayar</th><th class="px-3 py-3 text-right">Sisa</th><th class="px-3 py-3 text-center">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100">
+                ${rows.slice().reverse().map((r) => `
+                  <tr class="hover:bg-sky-50/40">
+                    <td class="px-4 py-3 font-extrabold text-stone-800">${r.year}</td>
+                    <td class="px-3 py-3 text-center font-bold">${r.count}x</td>
+                    <td class="px-3 py-3 text-center font-semibold">${r.qty}</td>
+                    <td class="px-3 py-3 text-right font-extrabold text-[#B31B0E]">${formatRupiah(r.total)}</td>
+                    <td class="px-3 py-3 text-right font-bold text-emerald-700">${formatRupiah(r.paid)}</td>
+                    <td class="px-3 py-3 text-right font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(r.rem)}</td>
+                    <td class="px-3 py-3 text-center">
+                      <button type="button" onclick="jumpToRecapMonthYear('${r.year}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-[11px]">Per Bulan</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       `;
 
+      renderRecapYearChart(rows);
+    }
+
+    function renderRecapYearChart(rows) {
       const canvas = document.getElementById('chart-recap-year');
-      if (canvas && typeof Chart !== 'undefined' && list.length > 0) {
-        if (state.charts.year) state.charts.year.destroy();
-        const asc = [...list].reverse();
-        state.charts.year = new Chart(canvas, {
-          type: 'bar',
-          data: {
-            labels: asc.map((y) => y.year),
-            datasets: [{ label: 'Omzet Tahunan', data: asc.map((y) => y.total), backgroundColor: 'rgba(14,165,233,0.85)', borderRadius: 12, maxBarThickness: 72 }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => formatRupiah(ctx.raw) } } },
-            scales: { y: { beginAtZero: true, ticks: { callback: (v) => v >= 1000 ? (v / 1000) + 'rb' : v } } }
-          }
-        });
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (state.charts.year) {
+        state.charts.year.destroy();
+        state.charts.year = null;
       }
+      state.charts.year = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: rows.map((r) => r.year),
+          datasets: [{ label: 'Omzet Tahunan', data: rows.map((r) => r.total), backgroundColor: 'rgba(14, 165, 233, 0.85)', borderRadius: 10, maxBarThickness: 64 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => formatRupiah(c.parsed.y) } } },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: (v) => formatRupiahShort(v), font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 11, weight: 'bold' } } }
+          }
+        }
+      });
     }
 
     /*************************************************************************
-     * 11. EXPORT EXCEL ASLI (.XLSX) MENGGUNAKAN SHEETJS
+     * 11. EXPORT EXCEL ASLI (.XLSX) DENGAN SHEETJS
      *************************************************************************/
-    function applySheetWidths(ws, widths) {
-      if (Array.isArray(widths) && widths.length) {
-        ws['!cols'] = widths.map((wch) => ({ wch }));
-      }
+    function autoFitSheetCols(aoa) {
+      if (!aoa || !aoa.length) return [];
+      const colCount = Math.max(...aoa.map((r) => r.length));
+      return Array.from({ length: colCount }, (_, c) => {
+        const maxLen = aoa.reduce((m, r) => Math.max(m, String(r[c] != null ? r[c] : '').length), 10);
+        return { wch: Math.min(48, maxLen + 3) };
+      });
     }
 
     function exportOrdersExcel() {
@@ -2778,61 +2979,50 @@
         showToast('Library Excel (.xlsx) belum termuat. Periksa koneksi internet lalu coba lagi.', 'error');
         return;
       }
-      if (state.orders.length === 0) {
-        showToast('Belum ada data orderan untuk diexport.', 'warning');
+      const list = getFilteredOrders();
+      if (!list.length) {
+        showToast('Tidak ada data orderan untuk diexport.', 'warning');
         return;
       }
-      try {
-        let sumQty = 0, sumTotal = 0, sumPaid = 0, sumRem = 0;
-        const orderRows = state.orders.map((o) => {
-          const qty = Number(o.totalQty) || 0;
-          const total = Number(o.total) || 0;
-          const paid = o.status === 'Lunas' ? total : (Number(o.dpAmount) || 0);
-          const rem = Number(o.remaining) || 0;
-          sumQty += qty; sumTotal += total; sumPaid += paid; sumRem += rem;
-          return [
-            o.id,
-            formatDateDMY(o.date),
-            o.customerName || '',
-            (o.items || []).map((i) => `${i.name} (${i.qty} ${i.unit} @${i.price})`).join(' | '),
-            qty, total, o.status || 'Belum Bayar', paid, rem, o.notes || ''
-          ];
+
+      const mainHeaders = ['No', 'No. Nota', 'Tanggal Pesan', 'Nama Pemesan', 'Jml Item', 'Ringkasan Kue', 'Total (Rp)', 'Dibayar / DP (Rp)', 'Sisa (Rp)', 'Status', 'Catatan'];
+      const mainRows = list.map((o, i) => {
+        const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
+        const qty = (o.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
+        const summary = (o.items || []).map((it) => `${it.name} (${it.qty} ${it.unit})`).join('; ');
+        return [i + 1, o.id, formatDateID(o.date), o.customerName, qty, summary, o.total, paid, o.remaining, o.status, o.notes || ''];
+      });
+      const totalsRow = [
+        '', '', '', 'TOTAL',
+        list.reduce((s, o) => s + (o.items || []).reduce((ss, it) => ss + (Number(it.qty) || 0), 0), 0),
+        '',
+        list.reduce((s, o) => s + o.total, 0),
+        list.reduce((s, o) => s + (o.status === 'Lunas' ? o.total : o.dpAmount), 0),
+        list.reduce((s, o) => s + o.remaining, 0),
+        '', ''
+      ];
+      const mainAoa = [mainHeaders, ...mainRows, totalsRow];
+
+      const detailHeaders = ['No. Nota', 'Tanggal Pesan', 'Nama Pemesan', 'Nama Kue', 'Qty', 'Satuan', 'Harga Satuan (Rp)', 'Subtotal (Rp)', 'Status Order'];
+      const detailRows = [];
+      list.forEach((o) => {
+        (o.items || []).forEach((it) => {
+          detailRows.push([o.id, formatDateID(o.date), o.customerName, it.name, Number(it.qty) || 0, it.unit, Number(it.price) || 0, (Number(it.qty) || 0) * (Number(it.price) || 0), o.status]);
         });
+      });
+      const detailAoa = [detailHeaders, ...detailRows];
 
-        const wsOrders = XLSX.utils.aoa_to_sheet([
-          ['ID Order', 'Tanggal', 'Nama Pemesan', 'Detail Item', 'Total Qty', 'Total Harga', 'Status', 'Dibayar / DP', 'Sisa', 'Catatan'],
-          ...orderRows,
-          ['', '', 'TOTAL', `${state.orders.length} Order`, sumQty, sumTotal, '', sumPaid, sumRem, '']
-        ]);
-        applySheetWidths(wsOrders, [16, 14, 22, 46, 11, 16, 14, 16, 16, 26]);
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.aoa_to_sheet(mainAoa);
+      ws1['!cols'] = autoFitSheetCols(mainAoa);
+      XLSX.utils.book_append_sheet(wb, ws1, 'Daftar Order');
 
-        const detailRows = [];
-        state.orders.forEach((o) => {
-          (o.items || []).forEach((it) => {
-            const qty = Number(it.qty) || 0;
-            const price = Number(it.price) || 0;
-            detailRows.push([
-              o.id, formatDateDMY(o.date), o.customerName || '',
-              it.name || '', qty, it.unit || 'Dus', price, qty * price, o.status || 'Belum Bayar'
-            ]);
-          });
-        });
-        const wsDetail = XLSX.utils.aoa_to_sheet([
-          ['ID Order', 'Tanggal', 'Nama Pemesan', 'Nama Kue', 'Qty', 'Satuan', 'Harga Satuan', 'Subtotal', 'Status'],
-          ...detailRows
-        ]);
-        applySheetWidths(wsDetail, [16, 14, 22, 30, 8, 10, 15, 16, 14]);
+      const ws2 = XLSX.utils.aoa_to_sheet(detailAoa);
+      ws2['!cols'] = autoFitSheetCols(detailAoa);
+      XLSX.utils.book_append_sheet(wb, ws2, 'Detail Item');
 
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, wsOrders, 'Daftar Order');
-        XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail Item');
-
-        const filename = `Maira-Cake-Orderan-${getTodayStr()}.xlsx`;
-        XLSX.writeFile(wb, filename);
-        showToast(`File Excel ${filename} berhasil diunduh!`, 'success');
-      } catch (err) {
-        showToast('Gagal membuat file Excel: ' + err.message, 'error');
-      }
+      XLSX.writeFile(wb, `Maira-Cake-Order-${getTodayStr()}.xlsx`);
+      showToast('File Excel (.xlsx) berhasil diunduh!', 'success');
     }
 
     function exportCurrentRecapExcel() {
@@ -2840,31 +3030,43 @@
         showToast('Library Excel (.xlsx) belum termuat. Periksa koneksi internet lalu coba lagi.', 'error');
         return;
       }
-      const exp = state.lastRecapExport;
-      if (!exp || !exp.rows || exp.rows.length === 0) {
-        showToast('Tidak ada data rekap untuk diexport.', 'warning');
+      if (!state.lastRecapExport || !state.lastRecapExport.rows.length) {
+        showToast('Belum ada data rekap untuk diexport.', 'warning');
         return;
       }
-      try {
-        const ws = XLSX.utils.aoa_to_sheet([exp.headers, ...exp.rows]);
-        applySheetWidths(ws, exp.colWidths || exp.headers.map(() => 18));
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, (exp.sheetName || 'Rekap').slice(0, 31));
-        const filename = `Maira-Cake-Rekap-${state.activeRecapSub}-${getTodayStr()}.xlsx`;
-        XLSX.writeFile(wb, filename);
-        showToast(`File Excel ${filename} berhasil diunduh!`, 'success');
-      } catch (err) {
-        showToast('Gagal membuat file Excel rekap: ' + err.message, 'error');
-      }
+      const cfg = state.lastRecapExport;
+      const aoa = [cfg.headers, ...cfg.rows];
+      if (cfg.totalsRow) aoa.push(cfg.totalsRow);
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = autoFitSheetCols(aoa);
+      XLSX.utils.book_append_sheet(wb, ws, cfg.sheetName.slice(0, 31));
+      XLSX.writeFile(wb, cfg.filename);
+      showToast(`Export ${cfg.filename} berhasil!`, 'success');
     }
 
     /*************************************************************************
-     * 12. NOTA DIGITAL, WHATSAPP, SALIN TEKS & DOWNLOAD PNG
+     * 12. NOTA DIGITAL, SHARE GAMBAR WHATSAPP, SALIN TEKS & DOWNLOAD PNG
      *************************************************************************/
+    let notaImagePromise = null;
+
     function openNotaModal(id) {
       const o = state.orders.find((x) => x.id === id);
       if (!o) return;
       state.activeNotaOrderId = id;
+      state.activeNotaImageBlob = null;
+      state.activeNotaImageFile = null;
+      state.activeNotaImageOrderId = null;
+
+      // Sembunyikan banner bantuan WA sebelumnya & reset tombol
+      const helper = document.getElementById('nota-wa-helper');
+      if (helper) {
+        helper.classList.add('hidden');
+        helper.innerHTML = '';
+      }
+      setNotaWaLoading(false);
+
       const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
       const stampClass = o.status === 'Lunas'
         ? 'border-emerald-600 text-emerald-600 bg-emerald-50/70'
@@ -2916,6 +3118,18 @@
         </div>
       `;
       document.getElementById('modal-nota').classList.remove('hidden');
+
+      // Siapkan gambar PNG resolusi tinggi di latar belakang agar tombol Share WA langsung instan
+      notaImagePromise = prepareNotaImage(o);
+    }
+
+    function setNotaWaLoading(loading) {
+      const icon = document.getElementById('btn-nota-wa-icon');
+      const text = document.getElementById('btn-nota-wa-text');
+      const btn = document.getElementById('btn-nota-wa');
+      if (icon) icon.className = loading ? 'fa-solid fa-spinner spin-icon text-sm' : 'fa-brands fa-whatsapp text-sm';
+      if (text) text.textContent = loading ? 'Menyiapkan...' : 'WhatsApp';
+      if (btn) btn.disabled = !!loading;
     }
 
     function buildNotaText(o) {
@@ -2942,14 +3156,152 @@
       return lines.join('\n');
     }
 
-    function shareNotaWhatsApp() {
-      const o = state.orders.find((x) => x.id === state.activeNotaOrderId);
-      if (!o) return;
-      const txt = encodeURIComponent(buildNotaText(o));
+    function getOrderWaUrl(o, includeText = false) {
       const cleanPhone = (o.phone || '').replace(/\D/g, '');
       const waNum = cleanPhone ? (cleanPhone.startsWith('0') ? '62' + cleanPhone.slice(1) : cleanPhone) : '';
-      const url = waNum ? `https://wa.me/${waNum}?text=${txt}` : `https://wa.me/?text=${txt}`;
-      window.open(url, '_blank', 'noopener');
+      if (includeText) {
+        const txt = encodeURIComponent(buildNotaText(o));
+        return waNum ? `https://wa.me/${waNum}?text=${txt}` : `https://wa.me/?text=${txt}`;
+      }
+      if (waNum) return `https://wa.me/${waNum}`;
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+      return isMobile ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/';
+    }
+
+    function shareNotaWhatsAppText() {
+      const o = state.orders.find((x) => x.id === state.activeNotaOrderId);
+      if (!o) return;
+      window.open(getOrderWaUrl(o, true), '_blank', 'noopener');
+    }
+
+    function downloadBlobFile(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      triggerDataUrlDownload(url, filename);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function showNotaWaHelper(o, copied, filename, showRetryNativeShare = false) {
+      const helper = document.getElementById('nota-wa-helper');
+      if (!helper) return;
+      const waHref = getOrderWaUrl(o, false);
+      const statusMsg = showRetryNativeShare
+        ? 'Gambar nota sudah siap! Ketuk tombol <b>Bagikan Gambar</b> untuk mengirim langsung ke WhatsApp.'
+        : copied
+          ? 'Gambar nota sudah <b>disalin ke clipboard</b>! Klik <b>Buka WhatsApp</b> lalu tekan <b>Ctrl+V</b> (Tempel) di ruang chat.'
+          : `Gambar nota <b>${escapeHtml(filename)}</b> sudah diunduh! Buka WhatsApp lalu lampirkan file tersebut.`;
+
+      helper.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <p class="leading-relaxed text-[11px] font-medium">
+            <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>${statusMsg}
+          </p>
+          <button type="button" onclick="document.getElementById('nota-wa-helper').classList.add('hidden')" class="text-emerald-700/70 hover:text-emerald-900 shrink-0 px-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${showRetryNativeShare ? `
+            <button type="button" onclick="shareNotaWhatsApp()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+              <i class="fa-brands fa-whatsapp"></i> Bagikan Gambar
+            </button>
+          ` : `
+            <a href="${waHref}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+              <i class="fa-brands fa-whatsapp"></i> Buka WhatsApp
+            </a>
+          `}
+          <button type="button" onclick="downloadNotaPng()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-violet-50 text-violet-700 border border-violet-200 text-[11px] font-bold transition">
+            <i class="fa-solid fa-download"></i> Unduh PNG
+          </button>
+          <button type="button" onclick="shareNotaWhatsAppText()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 text-[11px] font-bold transition">
+            <i class="fa-regular fa-comment-dots"></i> Kirim Teks
+          </button>
+        </div>
+      `;
+      helper.classList.remove('hidden');
+    }
+
+    async function shareNotaWhatsApp() {
+      const o = state.orders.find((x) => x.id === state.activeNotaOrderId);
+      if (!o) return;
+
+      // Gunakan file yang sudah disiapkan agar tetap sinkron dalam user gesture (penting untuk Safari/iOS)
+      let file = (state.activeNotaImageOrderId === o.id && state.activeNotaImageFile) ? state.activeNotaImageFile : null;
+      let blob = (state.activeNotaImageOrderId === o.id && state.activeNotaImageBlob) ? state.activeNotaImageBlob : null;
+      let waitedForBuild = false;
+
+      if (!file || !blob) {
+        waitedForBuild = true;
+        setNotaWaLoading(true);
+        const prepared = (notaImagePromise && state.activeNotaOrderId === o.id)
+          ? await notaImagePromise
+          : await prepareNotaImage(o);
+        setNotaWaLoading(false);
+        if (prepared) {
+          file = prepared.file;
+          blob = prepared.blob;
+        }
+      }
+
+      if (!file || !blob) {
+        showToast('Gagal membuat gambar nota. Mengalihkan ke teks WhatsApp...', 'warning');
+        shareNotaWhatsAppText();
+        return;
+      }
+
+      const caption = `Halo ${o.customerName}, berikut nota pesanan Maira Cake (${o.id}) - Total ${formatRupiah(o.total)} (${o.status}). Terima kasih!`;
+
+      let canShareFile = false;
+      try {
+        canShareFile = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (e) {
+        canShareFile = false;
+      }
+
+      // 1) HP / Tablet / PWA: bagikan gambar PNG langsung lewat Share Sheet ke WhatsApp
+      if (canShareFile) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Nota Maira Cake - ${o.customerName}`,
+            text: caption
+          });
+          const helper = document.getElementById('nota-wa-helper');
+          if (helper) helper.classList.add('hidden');
+          showToast('Gambar nota siap dikirim ke WhatsApp!', 'success');
+          return;
+        } catch (err) {
+          // Batal dibagikan oleh pengguna
+          if (err && err.name === 'AbortError') return;
+          // Jika browser menolak share karena user gesture habis saat render pertama, tampilkan 1 tombol ulang instan
+          if (waitedForBuild && err && err.name === 'NotAllowedError') {
+            showNotaWaHelper(o, false, file.name, true);
+            showToast('Gambar siap! Ketuk "Bagikan Gambar" untuk mengirim ke WhatsApp.', 'info');
+            return;
+          }
+        }
+      }
+
+      // 2) Laptop / Desktop: salin gambar PNG ke clipboard (siap Ctrl+V di WhatsApp Web) atau unduh file PNG
+      let copied = false;
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          copied = true;
+        } catch (e) {
+          copied = false;
+        }
+      }
+
+      if (!copied) {
+        downloadBlobFile(blob, file.name);
+      }
+
+      showNotaWaHelper(o, copied, file.name, false);
+      if (copied) {
+        showToast('Gambar nota disalin! Buka WhatsApp lalu tekan Ctrl+V.', 'success');
+      } else {
+        showToast('Gambar nota diunduh! Lampirkan file PNG di WhatsApp.', 'info');
+      }
     }
 
     function copyNotaText() {
@@ -2958,103 +3310,455 @@
       copyTextToClipboard(buildNotaText(o), 'Teks nota berhasil disalin!');
     }
 
-    function downloadNotaPng() {
+    // ---------------- HELPER RENDER GAMBAR NOTA PNG (2X HD) ----------------
+    function drawRoundRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const str = String(text || '').trim();
+      if (!str) return [''];
+      const words = str.split(/\s+/);
+      const lines = [];
+      let current = '';
+      words.forEach((word) => {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          if (current) lines.push(current);
+          if (ctx.measureText(word).width <= maxWidth) {
+            current = word;
+          } else {
+            // Pecah kata super panjang agar tidak keluar kotak
+            let chunk = '';
+            for (const ch of word) {
+              if (ctx.measureText(chunk + ch).width <= maxWidth) {
+                chunk += ch;
+              } else {
+                if (chunk) lines.push(chunk);
+                chunk = ch;
+              }
+            }
+            current = chunk;
+          }
+        }
+      });
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    function measureSpacedText(ctx, text, spacing) {
+      const chars = Array.from(String(text || ''));
+      if (!chars.length) return 0;
+      return chars.reduce((sum, ch, idx) => sum + ctx.measureText(ch).width + (idx < chars.length - 1 ? spacing : 0), 0);
+    }
+
+    function drawSpacedCenteredText(ctx, text, cx, y, spacing) {
+      const chars = Array.from(String(text || ''));
+      const totalW = measureSpacedText(ctx, text, spacing);
+      let x = cx - totalW / 2;
+      ctx.textAlign = 'left';
+      chars.forEach((ch) => {
+        ctx.fillText(ch, x, y);
+        x += ctx.measureText(ch).width + spacing;
+      });
+    }
+
+    function drawFallbackLogoOnCanvas(ctx, cx, cy, maxW, maxH) {
+      const rx = Math.min(maxW * 0.46, 68);
+      const ry = Math.min(maxH * 0.46, 40);
+      ctx.save();
+      ctx.fillStyle = '#B31B0E';
+      ctx.strokeStyle = '#F5B700';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'italic bold 24px Georgia, serif';
+      ctx.fillText('Maira', cx, cy - 10);
+      ctx.font = 'italic bold 16px Georgia, serif';
+      ctx.fillText('Cake', cx, cy + 12);
+      ctx.restore();
+    }
+
+    function drawWhatsAppMiniIcon(ctx, cx, cy, r) {
+      ctx.save();
+      ctx.strokeStyle = '#047857';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI * 0.78, Math.PI * 0.56, false);
+      ctx.lineTo(cx - r * 0.92, cy + r * 0.92);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#047857';
+      ctx.font = 'bold 7.5px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✆', cx + 0.3, cy + 0.4);
+      ctx.restore();
+    }
+
+    function loadLogoImageForCanvas(src) {
+      return new Promise((resolve) => {
+        if (!src || src.startsWith('data:image/svg')) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        try {
+          if (src.startsWith('http') && !src.startsWith(location.origin)) {
+            img.crossOrigin = 'anonymous';
+          }
+        } catch (e) {}
+        const timer = setTimeout(() => resolve(null), 2500);
+        img.onload = () => { clearTimeout(timer); resolve(img); };
+        img.onerror = () => { clearTimeout(timer); resolve(null); };
+        img.src = src;
+      });
+    }
+
+    function canvasToBlobSafe(canvas) {
+      return new Promise((resolve) => {
+        try {
+          if (canvas.toBlob) {
+            canvas.toBlob((blob) => resolve(blob || null), 'image/png');
+          } else {
+            const dataUrl = canvas.toDataURL('image/png');
+            const bin = atob(dataUrl.split(',')[1]);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            resolve(new Blob([arr], { type: 'image/png' }));
+          }
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function renderNotaCanvas(o, useLogoImg = true) {
+      // Tunggu font web sebentar (maks 400ms) agar hasil PNG tetap tajam walau offline
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 400))]);
+        }
+      } catch (e) {}
+
+      const logoImg = useLogoImg ? await loadLogoImageForCanvas(state.activeLogoSrc) : null;
+      const fontFamily = '"Inter", system-ui, -apple-system, Arial, sans-serif';
+      const scale = 2; // Resolusi 2x HD (1040px wide) agar tajam saat dikirim lewat WhatsApp
+      const W = 520;
+      const outerPad = 20;
+      const cardX = outerPad;
+      const cardY = outerPad;
+      const cardW = W - outerPad * 2;
+      const innerPad = 32;
+      const leftX = cardX + innerPad;
+      const rightX = cardX + cardW - innerPad;
+      const innerW = cardW - innerPad * 2;
+
+      // Kanvas ukur untuk menghitung tinggi otomatis (teks item & catatan yang panjang)
+      const mCanvas = document.createElement('canvas');
+      const mCtx = mCanvas.getContext('2d');
+
+      const items = Array.isArray(o.items) ? o.items : [];
+      const itemMaxW = innerW - 125;
+      mCtx.font = `700 14.5px ${fontFamily}`;
+      const wrappedItems = items.map((it) => {
+        const lines = wrapCanvasText(mCtx, it.name || '-', itemMaxW);
+        return { item: it, lines, blockH: lines.length * 20 + 22 };
+      });
+
+      mCtx.font = `700 14px ${fontFamily}`;
+      const customerLines = wrapCanvasText(mCtx, o.customerName || '-', innerW - 110);
+
+      let noteLines = [];
+      let noteBoxH = 0;
+      if (o.notes) {
+        mCtx.font = `italic 400 12.5px ${fontFamily}`;
+        noteLines = wrapCanvasText(mCtx, `Catatan: ${o.notes}`, innerW - 28);
+        noteBoxH = noteLines.length * 18 + 20;
+      }
+
+      const headerH = 172;
+      const metaH = 54 + customerLines.length * 22 + 12;
+      const itemsH = Math.max(46, wrappedItems.reduce((s, w) => s + w.blockH, 0) + 12) + 18;
+      const totalsH = 98;
+      const noteSectionH = noteLines.length ? noteBoxH + 14 : 0;
+      const stampSectionH = 82;
+      const footerH = 38;
+      const cardH = headerH + metaH + itemsH + totalsH + noteSectionH + stampSectionH + footerH;
+      const H = cardH + outerPad * 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W * scale;
+      canvas.height = H * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      // Background luar putih bersih + kartu krem berborder putus-putus persis pratinjau nota
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+
+      drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, 24);
+      ctx.fillStyle = '#FFFDF9';
+      ctx.fill();
+      ctx.strokeStyle = '#FCD34D';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      let y = cardY + 26;
+      const centerX = W / 2;
+
+      // Logo Maira Cake
+      const maxLogoW = 172;
+      const maxLogoH = 92;
+      if (logoImg && logoImg.width > 0 && logoImg.height > 0) {
+        const ratio = Math.min(maxLogoW / logoImg.width, maxLogoH / logoImg.height);
+        const lw = logoImg.width * ratio;
+        const lh = logoImg.height * ratio;
+        ctx.drawImage(logoImg, centerX - lw / 2, y + (maxLogoH - lh) / 2, lw, lh);
+      } else {
+        drawFallbackLogoOnCanvas(ctx, centerX, y + maxLogoH / 2, maxLogoW, maxLogoH);
+      }
+
+      y += maxLogoH + 18;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#57534E';
+      ctx.font = `700 12.5px ${fontFamily}`;
+      ctx.fillText(STORE_INFO.address, centerX, y);
+
+      y += 21;
+      ctx.font = `700 13.5px ${fontFamily}`;
+      const phoneW = ctx.measureText(STORE_INFO.phone).width;
+      const iconGap = 18;
+      const startPhoneX = centerX - (phoneW + iconGap) / 2;
+      drawWhatsAppMiniIcon(ctx, startPhoneX + 6, y, 6.5);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#047857';
+      ctx.fillText(STORE_INFO.phone, startPhoneX + iconGap, y);
+
+      // Pembatas 1
+      y += 22;
+      const drawDivider = (dy) => {
+        ctx.strokeStyle = '#FCD34D';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(leftX, dy);
+        ctx.lineTo(rightX, dy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      drawDivider(y);
+
+      // Info Order
+      y += 24;
+      ctx.textBaseline = 'middle';
+      ctx.font = `500 13.5px ${fontFamily}`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText('No. Nota', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#292524';
+      ctx.font = `700 13px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillText(o.id, rightX, y);
+
+      y += 24;
+      ctx.font = `500 13.5px ${fontFamily}`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText('Tanggal', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#292524';
+      ctx.font = `700 13.5px ${fontFamily}`;
+      ctx.fillText(formatDateID(o.date), rightX, y);
+
+      y += 24;
+      ctx.font = `500 13.5px ${fontFamily}`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#78716C';
+      ctx.fillText('Pemesan', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#292524';
+      ctx.font = `700 14px ${fontFamily}`;
+      customerLines.forEach((line, idx) => {
+        ctx.fillText(line, rightX, y + idx * 20);
+      });
+      y += (customerLines.length - 1) * 20 + 22;
+
+      // Pembatas 2
+      drawDivider(y);
+      y += 24;
+
+      // Daftar Item Pesanan
+      wrappedItems.forEach(({ item: it, lines, blockH }) => {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#1C1917';
+        ctx.font = `700 14.5px ${fontFamily}`;
+        lines.forEach((ln, idx) => {
+          ctx.fillText(ln, leftX, y + idx * 20);
+        });
+        const subY = y + (lines.length - 1) * 20 + 19;
+        ctx.fillStyle = '#78716C';
+        ctx.font = `500 12.5px ${fontFamily}`;
+        ctx.fillText(`${it.qty} ${it.unit} × ${formatRupiah(it.price)}`, leftX, subY);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#1C1917';
+        ctx.font = `700 14.5px ${fontFamily}`;
+        ctx.fillText(formatRupiah((Number(it.qty) || 0) * (Number(it.price) || 0)), rightX, y + 2);
+        y += blockH;
+      });
+
+      y += 2;
+      drawDivider(y);
+      y += 28;
+
+      // Ringkasan Total, Dibayar / DP & Sisa
+      const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#B31B0E';
+      ctx.font = `800 19px ${fontFamily}`;
+      ctx.fillText('Total', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(formatRupiah(o.total), rightX, y);
+
+      y += 28;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#78716C';
+      ctx.font = `500 14px ${fontFamily}`;
+      ctx.fillText('Dibayar / DP', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#047857';
+      ctx.font = `700 14px ${fontFamily}`;
+      ctx.fillText(formatRupiah(paid), rightX, y);
+
+      y += 25;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#78716C';
+      ctx.font = `500 14px ${fontFamily}`;
+      ctx.fillText('Sisa', leftX, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = o.remaining > 0 ? '#E11D48' : '#78716C';
+      ctx.font = `700 14px ${fontFamily}`;
+      ctx.fillText(formatRupiah(o.remaining), rightX, y);
+
+      // Kotak Catatan (jika ada)
+      if (noteLines.length) {
+        y += 24;
+        drawRoundRectPath(ctx, leftX, y, innerW, noteBoxH, 12);
+        ctx.fillStyle = '#FFFBEB';
+        ctx.fill();
+        ctx.strokeStyle = '#FDE68A';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#78716C';
+        ctx.font = `italic 400 12.5px ${fontFamily}`;
+        noteLines.forEach((ln, idx) => {
+          ctx.fillText(ln, leftX + 14, y + 18 + idx * 18);
+        });
+        y += noteBoxH;
+      }
+
+      // Stempel Status miring (-10°) persis desain pratinjau
+      const stampText = String(o.status || 'BELUM BAYAR').toUpperCase();
+      const stampStyle = o.status === 'Lunas'
+        ? { border: '#059669', text: '#059669', bg: 'rgba(236, 253, 245, 0.85)' }
+        : o.status === 'DP'
+          ? { border: '#0284C7', text: '#0284C7', bg: 'rgba(240, 249, 255, 0.85)' }
+          : { border: '#E11D48', text: '#E11D48', bg: 'rgba(255, 241, 242, 0.85)' };
+
+      const stampCY = y + 54;
+      ctx.save();
+      ctx.translate(centerX, stampCY);
+      ctx.rotate(-10 * Math.PI / 180);
+      ctx.font = `800 18px ${fontFamily}`;
+      const trackedW = measureSpacedText(ctx, stampText, 2.5);
+      const pillW = Math.max(128, trackedW + 52);
+      const pillH = 44;
+      drawRoundRectPath(ctx, -pillW / 2, -pillH / 2, pillW, pillH, 13);
+      ctx.fillStyle = stampStyle.bg;
+      ctx.fill();
+      ctx.strokeStyle = stampStyle.border;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = stampStyle.text;
+      ctx.textBaseline = 'middle';
+      drawSpacedCenteredText(ctx, stampText, 0, 1, 2.5);
+      ctx.restore();
+
+      // Footer
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#A8A29E';
+      ctx.font = `500 11.5px ${fontFamily}`;
+      ctx.fillText(`Terima kasih telah memesan di Maira Cake · ${STORE_INFO.tagline}`, centerX, cardY + cardH - 22);
+
+      return canvas;
+    }
+
+    async function prepareNotaImage(o) {
+      try {
+        let canvas = await renderNotaCanvas(o, true);
+        let blob = await canvasToBlobSafe(canvas);
+        // Pengaman jika logo eksternal membuat canvas terkena CORS taint
+        if (!blob) {
+          canvas = await renderNotaCanvas(o, false);
+          blob = await canvasToBlobSafe(canvas);
+        }
+        if (!blob) return null;
+
+        const filename = `Nota-${o.id}.png`;
+        const file = (typeof File !== 'undefined')
+          ? new File([blob], filename, { type: 'image/png' })
+          : null;
+
+        if (state.activeNotaOrderId === o.id) {
+          state.activeNotaImageBlob = blob;
+          state.activeNotaImageFile = file;
+          state.activeNotaImageOrderId = o.id;
+        }
+        return { blob, file, filename };
+      } catch (err) {
+        return null;
+      }
+    }
+
+    async function downloadNotaPng() {
       const o = state.orders.find((x) => x.id === state.activeNotaOrderId);
       if (!o) return;
       try {
-        const items = o.items || [];
-        const width = 600;
-        const height = 430 + items.length * 48 + (o.notes ? 40 : 0);
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-
-        ctx.fillStyle = '#FFFDF9';
-        ctx.fillRect(0, 0, width, height);
-        ctx.strokeStyle = '#F5B700';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(18, 18, width - 36, height - 36);
-
-        ctx.fillStyle = '#B31B0E';
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 34px Georgia, serif';
-        ctx.fillText('Maira Cake', width / 2, 72);
-        ctx.fillStyle = '#57534e';
-        ctx.font = 'bold 14px Arial, sans-serif';
-        ctx.fillText(STORE_INFO.address, width / 2, 96);
-        ctx.fillStyle = '#047857';
-        ctx.fillText(`WA: ${STORE_INFO.phone}`, width / 2, 118);
-
-        ctx.strokeStyle = '#F5B700';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([6, 5]);
-        ctx.beginPath(); ctx.moveTo(42, 138); ctx.lineTo(width - 42, 138); ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#44403c';
-        ctx.font = '15px Arial, sans-serif';
-        ctx.fillText(`No. Nota : ${o.id}`, 44, 168);
-        ctx.fillText(`Tanggal  : ${formatDateID(o.date)}`, 44, 192);
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.fillText(`Pemesan  : ${o.customerName}`, 44, 218);
-
-        let y = 250;
-        ctx.strokeStyle = '#d6d3d1';
-        ctx.beginPath(); ctx.moveTo(42, y - 16); ctx.lineTo(width - 42, y - 16); ctx.stroke();
-
-        items.forEach((it) => {
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#1c1917';
-          ctx.font = 'bold 15px Arial, sans-serif';
-          ctx.fillText(it.name, 44, y);
-          ctx.fillStyle = '#78716c';
-          ctx.font = '13px Arial, sans-serif';
-          ctx.fillText(`${it.qty} ${it.unit} x ${formatRupiah(it.price)}`, 44, y + 18);
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#1c1917';
-          ctx.font = 'bold 15px Arial, sans-serif';
-          ctx.fillText(formatRupiah(it.qty * it.price), width - 44, y + 8);
-          y += 46;
-        });
-
-        ctx.beginPath(); ctx.moveTo(42, y - 8); ctx.lineTo(width - 42, y - 8); ctx.stroke();
-        const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
-        y += 18;
-        ctx.textAlign = 'left'; ctx.fillStyle = '#B31B0E'; ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText('TOTAL', 44, y);
-        ctx.textAlign = 'right'; ctx.fillText(formatRupiah(o.total), width - 44, y);
-
-        y += 28;
-        ctx.textAlign = 'left'; ctx.fillStyle = '#047857'; ctx.font = 'bold 15px Arial, sans-serif';
-        ctx.fillText('Dibayar / DP', 44, y);
-        ctx.textAlign = 'right'; ctx.fillText(formatRupiah(paid), width - 44, y);
-
-        y += 24;
-        ctx.textAlign = 'left'; ctx.fillStyle = o.remaining > 0 ? '#e11d48' : '#78716c';
-        ctx.fillText('Sisa', 44, y);
-        ctx.textAlign = 'right'; ctx.fillText(formatRupiah(o.remaining), width - 44, y);
-
-        if (o.notes) {
-          y += 28;
-          ctx.textAlign = 'left'; ctx.fillStyle = '#78716c'; ctx.font = 'italic 13px Arial, sans-serif';
-          ctx.fillText(`Catatan: ${o.notes}`, 44, y);
+        let blob = (state.activeNotaImageOrderId === o.id && state.activeNotaImageBlob) ? state.activeNotaImageBlob : null;
+        if (!blob) {
+          const prepared = await prepareNotaImage(o);
+          blob = prepared && prepared.blob;
         }
-
-        // Stempel status
-        y += 42;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = o.status === 'Lunas' ? '#059669' : (o.status === 'DP' ? '#0284c7' : '#e11d48');
-        ctx.font = 'bold 20px Arial, sans-serif';
-        ctx.fillText(`[ ${o.status.toUpperCase()} ]`, width / 2, y);
-
-        ctx.fillStyle = '#a8a29e';
-        ctx.font = '12px Arial, sans-serif';
-        ctx.fillText(`Terima kasih · ${STORE_INFO.tagline}`, width / 2, height - 34);
-
-        triggerDataUrlDownload(canvas.toDataURL('image/png'), `Nota-${o.id}.png`);
-        showToast('Gambar nota PNG berhasil diunduh!', 'success');
+        if (!blob) throw new Error('Gagal merender gambar');
+        downloadBlobFile(blob, `Nota-${o.id}.png`);
+        showToast('Gambar nota PNG (HD) berhasil diunduh!', 'success');
       } catch (err) {
         showToast('Gagal mengunduh gambar nota: ' + err.message, 'error');
       }
