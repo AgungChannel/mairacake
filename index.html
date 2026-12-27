@@ -185,15 +185,21 @@
   <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-orange-100/80 shadow-sm no-print">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
       <!-- Identitas Brand -->
-      <button type="button" onclick="switchTab('dashboard')" class="flex items-center gap-2.5 sm:gap-3 text-left min-w-0">
-        <div class="w-12 h-9 sm:w-14 sm:h-10 rounded-xl bg-amber-50/70 border border-amber-200/80 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+      <button type="button" onclick="switchTab('dashboard')" class="flex items-center gap-2.5 sm:gap-3.5 text-left min-w-0">
+        <div class="w-14 h-10 sm:w-[70px] sm:h-12 rounded-2xl bg-white border border-amber-200 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
           <img class="brand-logo w-full h-full object-contain" alt="Logo Maira Cake" src="" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-baseline gap-1.5 leading-tight">
-            <span class="font-script text-xl sm:text-2xl font-bold text-[#B31B0E] truncate">Maira Cake</span>
+          <div class="flex items-center gap-2 leading-tight">
+            <span class="font-script text-2xl sm:text-[28px] font-bold text-[#B31B0E] leading-none truncate">Maira Cake</span>
+            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-[10px] font-bold text-amber-900 shrink-0 leading-tight">
+              Original Homemade
+            </span>
           </div>
-          <p class="text-[10px] sm:text-xs text-stone-500 font-semibold truncate">Rekap Orderan Online</p>
+          <p class="text-[10px] sm:text-xs text-stone-500 font-medium mt-0.5 flex items-center gap-1 truncate">
+            <i class="fa-solid fa-location-dot text-[#B31B0E]/85 text-[10px] sm:text-[11px] shrink-0"></i>
+            <span class="truncate">Candirejo, Pringapus · <span class="text-emerald-700 font-semibold">WA 0896-3277-2655</span></span>
+          </p>
         </div>
       </button>
 
