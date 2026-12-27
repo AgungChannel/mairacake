@@ -209,7 +209,12 @@ table{max-width:100%}
 }
 </style>
 
-</head>
+
+<style id="maira-header-click-fix">
+#headerSettingsBtn,#headerCloudBtn,#headerQuickSyncBtn{position:relative;z-index:30;pointer-events:auto;cursor:pointer}
+header{position:relative;z-index:40}
+</style>
+\n</head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
     <!-- =========================================================
@@ -387,7 +392,7 @@ table{max-width:100%}
                 </button>
 
                 <!-- Tombol Pengaturan Data -->
-                <button type="button" onclick="openDataModal()" title="Kelola Data & Menu"
+                <button type="button" id="headerSettingsBtn" onclick="openSupabaseModal()" title="Pengaturan & Koneksi Supabase"
                     class="p-1.5 sm:p-2 rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition active:scale-95">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
@@ -3876,70 +3881,22 @@ notify pgrst, 'reload schema';
         }
 
         function loadSupabaseConfig() {
-            // 1. Konfigurasi sekali pakai melalui URL (#supa=...)
-            try {
-                if (location.hash && location.hash.startsWith('#supa=')) {
-                    const decoded = JSON.parse(atob(decodeURIComponent(location.hash.slice(6))));
-                    if (decoded && decoded.url && decoded.key) {
-                        const clean = {
-                            url: String(decoded.url).trim().replace(/\/+$/, ''),
-                            key: String(decoded.key).trim()
-                        };
-                        localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(clean));
-                        supabaseConfig = clean;
-                        initSupabaseClient();
-                        history.replaceState(null, '', location.pathname + location.search);
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.warn('Parameter Supabase URL tidak valid:', e);
+            // Gunakan Project URL dan Publishable Key yang sudah dikonfirmasi pemilik aplikasi.
+            // Simpan ulang agar konfigurasi lama/keliru di perangkat tidak menimpa koneksi.
+            const clean = {
+                url: DEFAULT_SUPABASE_CONFIG.url.trim().replace(/\/+$/, ''),
+                key: DEFAULT_SUPABASE_CONFIG.key.trim()
+            };
+            supabaseConfig = clean;
+            try { localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify(clean)); } catch (e) {
+                console.warn('Tidak dapat menyimpan konfigurasi Supabase di perangkat:', e);
             }
-
-            // 2. Ambil konfigurasi perangkat. Nilai "OFF" versi lama harus dihapus
-            // dan TIDAK boleh diteruskan ke JSON.parse (penyebab config menjadi null).
-            let raw = null;
-            try {
-                raw = localStorage.getItem(SUPABASE_CFG_KEY);
-                if (raw === 'OFF') {
-                    localStorage.removeItem(SUPABASE_CFG_KEY);
-                    raw = null;
-                }
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && parsed.url && parsed.key) {
-                        supabaseConfig = {
-                            url: String(parsed.url).trim().replace(/\/+$/, ''),
-                            key: String(parsed.key).trim()
-                        };
-                        initSupabaseClient();
-                        const urlInput = document.getElementById('supaUrlInput');
-                        const keyInput = document.getElementById('supaKeyInput');
-                        if (urlInput) urlInput.value = supabaseConfig.url;
-                        if (keyInput) keyInput.value = supabaseConfig.key;
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.warn('Konfigurasi Supabase lokal tidak valid, memakai konfigurasi default:', e);
-                localStorage.removeItem(SUPABASE_CFG_KEY);
-            }
-
-            // 3. Konfigurasi default Maira Cake untuk perangkat baru/lama.
-            if (DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.key) {
-                supabaseConfig = {
-                    url: DEFAULT_SUPABASE_CONFIG.url.trim().replace(/\/+$/, ''),
-                    key: DEFAULT_SUPABASE_CONFIG.key.trim()
-                };
-                initSupabaseClient();
-                const urlInput = document.getElementById('supaUrlInput');
-                const keyInput = document.getElementById('supaKeyInput');
-                if (urlInput) urlInput.value = supabaseConfig.url;
-                if (keyInput) keyInput.value = supabaseConfig.key;
-            } else {
-                supabaseConfig = null;
-                supabaseClient = null;
-            }
+            initSupabaseClient();
+            const urlInput = document.getElementById('supaUrlInput');
+            const keyInput = document.getElementById('supaKeyInput');
+            if (urlInput) urlInput.value = clean.url;
+            if (keyInput) keyInput.value = clean.key;
+            return true;
         }
 
         async function supabaseRequest(path, options = {}) {
@@ -4864,6 +4821,22 @@ document.addEventListener('click', function(event) {
     if (mobile && typeof window.switchMobileView === 'function') {
         event.preventDefault();
         window.switchMobileView(mobile.getAttribute('data-mnav'));
+    }
+});
+</script>
+\n
+<script id="maira-header-action-fallback">
+document.addEventListener('click', function (event) {
+    const gear = event.target.closest && event.target.closest('#headerSettingsBtn');
+    if (gear) {
+        event.preventDefault();
+        if (typeof window.openSupabaseModal === 'function') window.openSupabaseModal();
+        return;
+    }
+    const cloud = event.target.closest && event.target.closest('#headerCloudBtn');
+    if (cloud) {
+        event.preventDefault();
+        if (typeof window.openSupabaseModal === 'function') window.openSupabaseModal();
     }
 });
 </script>

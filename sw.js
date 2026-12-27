@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maira-cake-pwa-v11';
+const CACHE_NAME = 'maira-cake-pwa-v12';
 const APP_SHELL = ['./', './index.html', './manifest.json'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
