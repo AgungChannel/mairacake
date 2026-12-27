@@ -158,6 +158,33 @@ table{max-width:100%}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
 </style>
 
+
+<style id="maira-form-input-polish">
+#inputCustomer{width:100%;min-height:48px}
+#orderLines .order-line{min-width:0;grid-template-columns:repeat(12,minmax(0,1fr))}
+#orderLines .order-line input{width:100%;min-width:0;min-height:46px;box-sizing:border-box}
+#orderLines .line-name{font-size:16px}
+#inputDate{min-height:48px}
+@media(max-width:640px){
+  #sectionForm{padding-left:12px;padding-right:12px}
+  #orderLines .order-line{padding:12px}
+  #orderLines .order-line label{font-size:12px}
+  #inputCustomer,#inputDate,#orderLines input{font-size:16px}
+}
+</style>
+
+
+<style id="maira-customer-first-dashboard">
+#categorySelectionSection,#customNameWrapper{display:none!important}
+#customerOverviewList{min-width:0}
+#customerOverviewList button{min-width:0}
+#sectionDashboard{scroll-margin-top:12px}
+@media(max-width:1023px){
+  #sectionDashboard{padding-bottom:12px}
+  #customerOverviewList .rounded-2xl{max-width:100%}
+}
+</style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
@@ -405,22 +432,16 @@ table{max-width:100%}
                 <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-soft border border-slate-200/70 dark:border-slate-800">
                     <div class="flex items-center justify-between gap-2 mb-4 sm:mb-5">
                         <div class="min-w-0">
-                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Catat Pemasukan Order</h2>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pilih jenis kue, isi tanggal &amp; nominal masuk</p>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Input Orderan Pemesan</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Isi nama pemesan, tanggal, lalu tambahkan semua item pesanannya</p>
                         </div>
-                        <button type="button" onclick="openCategoryModal()"
-                            class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/70 dark:text-red-300 transition active:scale-95">
-                            Kelola Jenis
-                        </button>
+
                     </div>
 
                     <form id="orderForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
                         <!-- Pilihan Jenis Kue (Dinamis + Tombol Tambah Jenis) -->
-                        <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                                Jenis Orderan Kue
-                            </label>
-                            <div class="grid grid-cols-2 gap-2.5" id="categorySelector"></div>
+                        <div id="categorySelectionSection" class="hidden" aria-hidden="true">
+                            <div id="categorySelector"></div>
                         </div>
 
                         <!-- Input Khusus Jika Memilih "Lainnya" -->
@@ -434,18 +455,14 @@ table{max-width:100%}
                             <div class="flex flex-wrap gap-1.5 pt-1" id="customPresetChips"></div>
                         </div>
 
-                        <!-- Nama Pemesan & Qty (2 Kolom Ringkas) -->
-                        <div class="grid grid-cols-12 gap-2.5">
-                            <div class="col-span-7">
-                                <label for="inputCustomer" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                                    Nama Pemesan
-                                </label>
-                                <input type="text" id="inputCustomer" placeholder="Bu Rina / Mbak Sari"
-                                    class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-base sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 focus:bg-white dark:focus:bg-slate-800 transition">
-                            </div>
-                            <div class="col-span-5 flex items-end">
-                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Satu nama pemesan dapat memiliki banyak jenis item pesanan.</p>
-                            </div>
+                        <!-- Nama Pemesan: full width agar mudah dibaca dan diketik -->
+                        <div class="w-full min-w-0">
+                            <label for="inputCustomer" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                                Nama Pemesan
+                            </label>
+                            <input type="text" id="inputCustomer" maxlength="120" autocomplete="name" placeholder="Contoh: Mbak Sri / Ibu Rina"
+                                class="block w-full min-w-0 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-base text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-600 focus:bg-white dark:focus:bg-slate-800 transition">
+                            <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Satu nama pemesan untuk semua item dalam order ini.</p>
                         </div>
 
                         <!-- Input Tanggal Order / Bayar -->
@@ -567,6 +584,30 @@ table{max-width:100%}
                  KOLOM KANAN (Dashboard Rekap Pemasukan Lengkap)
             ====================================================== -->
             <section id="sectionDashboard" class="lg:col-span-8 space-y-5">
+                <section class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 shadow-soft border border-slate-200/70 dark:border-slate-800 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wider text-rose-600">Dashboard Maira Cake</p>
+                            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Daftar Pemesan</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Pilih nama pemesan untuk melihat semua detail orderannya.</p>
+                        </div>
+                        <button type="button" onclick="switchMobileView('catat')" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">+ Input Order</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="rounded-2xl bg-rose-50 dark:bg-rose-950/40 p-3">
+                            <p class="text-[11px] font-semibold text-rose-700 dark:text-rose-300">Jumlah Orderan Masuk</p>
+                            <p id="customerOverviewOrderCount" class="text-2xl font-extrabold text-rose-800 dark:text-rose-200">0</p>
+                        </div>
+                        <div class="rounded-2xl bg-blue-50 dark:bg-blue-950/40 p-3">
+                            <p class="text-[11px] font-semibold text-blue-700 dark:text-blue-300">Jumlah Pemesan</p>
+                            <p id="customerOverviewCustomerCount" class="text-2xl font-extrabold text-blue-800 dark:text-blue-200">0</p>
+                        </div>
+                    </div>
+                    <input id="customerOverviewSearch" type="search" oninput="renderCustomerOrderOverview()" placeholder="Cari nama pemesan..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <div id="customerOverviewList" class="space-y-2">
+                        <p class="text-sm text-slate-400 text-center py-4">Belum ada orderan masuk.</p>
+                    </div>
+                </section>
 
                 <!-- Tombol Cepat Ekspor Khusus HP di Tab Rekap -->
                 <div class="md:hidden grid grid-cols-2 gap-2">
@@ -1352,30 +1393,42 @@ table{max-width:100%}
                         Salin SQL
                     </button>
                 </div>
-                <textarea id="supaSqlCode" readonly rows="15"
-                    class="w-full p-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none resize-none">create table if not exists public.mairacake_orders (
+                <textarea id="supaSqlCode" readonly rows="19"
+                    class="w-full p-2.5 rounded-xl bg-slate-900 text-emerald-300 font-mono text-[11px] leading-relaxed focus:outline-none resize-y">create table if not exists public.mairacake_orders (
   id bigint primary key,
   date date not null,
   type text not null,
   custom_name text default '',
   customer_name text default '',
   qty text default '',
-  amount bigint not null,
+  amount bigint not null default 0,
   payment_status text default 'Lunas',
   paid_amount bigint not null default 0,
   items jsonb not null default '[]'::jsonb,
   note text default '',
   created_at timestamptz default now()
 );
-alter table public.mairacake_orders add column if not exists payment_status text default 'Lunas';
-alter table public.mairacake_orders add column if not exists paid_amount bigint not null default 0;
-alter table public.mairacake_orders add column if not exists items jsonb not null default '[]'::jsonb;
+
+alter table public.mairacake_orders
+  add column if not exists custom_name text default '',
+  add column if not exists customer_name text default '',
+  add column if not exists qty text default '',
+  add column if not exists amount bigint not null default 0,
+  add column if not exists payment_status text default 'Lunas',
+  add column if not exists paid_amount bigint not null default 0,
+  add column if not exists items jsonb not null default '[]'::jsonb,
+  add column if not exists note text default '',
+  add column if not exists created_at timestamptz default now();
+
 grant usage on schema public to anon, authenticated;
-grant all privileges on table public.mairacake_orders to anon, authenticated;
+grant select, insert, update, delete on public.mairacake_orders to anon, authenticated;
+
 alter table public.mairacake_orders enable row level security;
 drop policy if exists "Akses penuh Maira Cake" on public.mairacake_orders;
-create policy "Akses penuh Maira Cake" on public.mairacake_orders as permissive for all to public using (true) with check (true);
-notify pgrst, 'reload schema';</textarea>
+create policy "Akses penuh Maira Cake" on public.mairacake_orders
+  for all to anon, authenticated using (true) with check (true);
+
+notify pgrst, 'reload schema';
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     Buka <b>supabase.com</b> &rarr; jalankan SQL di atas di <b>SQL Editor</b> &rarr; salin <b>Project URL</b> &amp; <b>Anon/Publishable Key</b> dari <b>Project Settings &rarr; API</b>.
                 </p>
@@ -1581,12 +1634,12 @@ notify pgrst, 'reload schema';</textarea>
         let orders = [];
         let categories = [...DEFAULT_CATEGORIES];
         let customPresets = [...DEFAULT_PRESETS];
-        let selectedCategory = 'Kue Brownis';
+        let selectedCategory = 'Pesanan';
         let selectedPaymentStatus = 'Lunas';
         let editPaymentStatus = 'Lunas';
         let selectedNewColorKey = 'purple';
         let activeTab = 'ringkasan';
-        let activeMobileView = 'catat';
+        let activeMobileView = 'semua';
         let currentConfirmCallback = null;
         let supabaseConfig = null;
         let supabaseClient = null;
@@ -1708,7 +1761,7 @@ notify pgrst, 'reload schema';</textarea>
 
         function isDpEligibleCategory(catName) {
             const norm = String(catName || '').trim().toLowerCase();
-            return norm === 'snack' || norm === 'kue bolu berkatan';
+            return norm === 'snack' || norm === 'kue bolu berkatan' || norm === 'pesanan';
         }
 
         function getOrderPaymentMetrics(item) {
@@ -2397,17 +2450,17 @@ notify pgrst, 'reload schema';</textarea>
                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">Item ${id}</span>
                     <button type="button" onclick="this.closest('.order-line').remove(); updateOrderLinesTotal();" class="text-xs font-bold text-rose-600 hover:text-rose-800">Hapus ✕</button>
                 </div>
-                <div class="col-span-12 sm:col-span-5">
-                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Nama Item</label>
-                    <input type="text" class="line-name w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" placeholder="Contoh: Risol" value="${escapeHtml(name)}" oninput="updateOrderLinesTotal()">
+                <div class="col-span-12 min-w-0">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Item / Produk</label>
+                    <input type="text" maxlength="120" class="line-name block w-full min-w-0 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-base" placeholder="Contoh: Risol Mayo" value="${escapeHtml(name)}" oninput="updateOrderLinesTotal()">
                 </div>
-                <div class="col-span-5 sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Jumlah</label>
-                    <input type="text" class="line-qty w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" placeholder="50 pcs" value="${escapeHtml(qty)}" oninput="updateOrderLinesTotal()">
+                <div class="col-span-5 sm:col-span-5 min-w-0">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Jumlah</label>
+                    <input type="text" class="line-qty block w-full min-w-0 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-base" placeholder="50 pcs" value="${escapeHtml(qty)}" oninput="updateOrderLinesTotal()">
                 </div>
-                <div class="col-span-7 sm:col-span-4">
-                    <label class="block text-[10px] font-semibold text-slate-500 mb-1">Harga (Rp)</label>
-                    <input type="text" inputmode="numeric" class="line-price w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold" placeholder="50000" value="${price ? Number(price).toLocaleString('id-ID') : ''}" oninput="formatCurrencyInput(this); updateOrderLinesTotal()">
+                <div class="col-span-7 sm:col-span-7 min-w-0">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Harga (Rp)</label>
+                    <input type="text" inputmode="numeric" class="line-price block w-full min-w-0 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-base font-bold" placeholder="50000" value="${price ? Number(price).toLocaleString('id-ID') : ''}" oninput="formatCurrencyInput(this); updateOrderLinesTotal()">
                 </div>`;
             wrap.appendChild(row);
             updateOrderLinesTotal();
@@ -2443,7 +2496,12 @@ notify pgrst, 'reload schema';</textarea>
         async function handleFormSubmit(event) {
             event.preventDefault();
 
-            const dateVal = document.getElementById('inputDate').value;
+            const dateInput = document.getElementById('inputDate');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getTodayIso();
+                updateSelectedDayPreview();
+            }
+            const dateVal = dateInput ? dateInput.value : getTodayIso();
             const orderLines = getOrderLinesFromForm();
             const amountVal = orderLines.reduce((sum, line) => sum + line.price, 0);
             const customerVal = document.getElementById('inputCustomer').value.trim();
@@ -2465,6 +2523,11 @@ notify pgrst, 'reload schema';</textarea>
                 }
             }
 
+            if (!customerVal) {
+                showToast('Mohon isi nama pemesan terlebih dahulu.', 'warning');
+                document.getElementById('inputCustomer').focus();
+                return;
+            }
             if (!dateVal) {
                 showToast('Mohon pilih tanggal order/bayar.', 'warning');
                 return;
@@ -2514,6 +2577,9 @@ notify pgrst, 'reload schema';</textarea>
             saveData();
             renderAll();
 
+            // Kirim ke Supabase dan pastikan hasilnya diketahui sebelum menampilkan status akhir.
+            const cloudSaved = await pushItemToSupabase(newItem);
+
             // Reset field input agar nyaman input beruntun
             document.getElementById('inputAmount').value = '';
             document.getElementById('inputDpAmount').value = '';
@@ -2527,13 +2593,12 @@ notify pgrst, 'reload schema';</textarea>
             selectPaymentStatus('Lunas');
 
             const label = customName ? `${selectedCategory} (${customName})` : selectedCategory;
+            const cloudLabel = cloudSaved ? ' • tersinkron ke Cloud' : ' • tersimpan lokal, Cloud belum berhasil';
             if (paymentStatus === 'DP') {
-                showToast(`Order ${label} dicatat! DP Masuk ${formatRupiah(paidAmount)}, Sisa ${formatRupiah(amountVal - paidAmount)}.`, 'success');
+                showToast(`Order ${label} dicatat! DP Masuk ${formatRupiah(paidAmount)}, Sisa ${formatRupiah(amountVal - paidAmount)}${cloudLabel}.`, cloudSaved ? 'success' : 'warning');
             } else {
-                showToast(`Pemasukan ${label} ${formatRupiah(amountVal)} (Lunas) berhasil dicatat!`, 'success');
+                showToast(`Pemasukan ${label} ${formatRupiah(amountVal)} (Lunas) berhasil dicatat${cloudLabel}.`, cloudSaved ? 'success' : 'warning');
             }
-
-            await pushItemToSupabase(newItem);
         }
 
         /**
@@ -2818,8 +2883,73 @@ notify pgrst, 'reload schema';</textarea>
             return `<div class="mt-1 space-y-0.5 text-[10px] text-slate-500">${item.items.map(line => `<div>• ${escapeHtml(line.name)} — ${escapeHtml(line.qty)} — ${formatRupiah(line.price)}</div>`).join('')}</div>`;
         }
 
+        function toggleCustomerOrderDetail(index) {
+            const detail = document.getElementById(`customer-order-detail-${index}`);
+            const icon = document.getElementById(`customer-order-chevron-${index}`);
+            if (!detail) return;
+            detail.classList.toggle('hidden');
+            if (icon) icon.classList.toggle('rotate-180');
+        }
+
+        function renderCustomerOrderOverview() {
+            const countEl = document.getElementById('customerOverviewOrderCount');
+            const customerCountEl = document.getElementById('customerOverviewCustomerCount');
+            const listEl = document.getElementById('customerOverviewList');
+            if (!countEl || !customerCountEl || !listEl) return;
+
+            countEl.textContent = orders.length.toLocaleString('id-ID');
+            const groups = new Map();
+            [...orders].sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || Number(b.id)-Number(a.id))
+                .forEach(order => {
+                    const name = String(order.customerName || 'Tanpa Nama').trim() || 'Tanpa Nama';
+                    if (!groups.has(name)) groups.set(name, []);
+                    groups.get(name).push(order);
+                });
+            customerCountEl.textContent = groups.size.toLocaleString('id-ID');
+
+            const search = (document.getElementById('customerOverviewSearch')?.value || '').trim().toLowerCase();
+            const filtered = [...groups.entries()].filter(([name]) => name.toLowerCase().includes(search));
+            if (!filtered.length) {
+                listEl.innerHTML = `<p class="text-sm text-slate-400 text-center py-5">${orders.length ? 'Nama pemesan tidak ditemukan.' : 'Belum ada orderan masuk. Silakan pilih Input Order.'}</p>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(([name, customerOrders], index) => {
+                const total = customerOrders.reduce((sum,o) => sum + getOrderPaymentMetrics(o).total, 0);
+                const paid = customerOrders.reduce((sum,o) => sum + getOrderPaymentMetrics(o).paid, 0);
+                const remain = customerOrders.reduce((sum,o) => sum + getOrderPaymentMetrics(o).remaining, 0);
+                const detailRows = customerOrders.map(order => {
+                    const info = getDateInfo(order.date);
+                    const pay = getOrderPaymentMetrics(order);
+                    const itemRows = Array.isArray(order.items) && order.items.length
+                        ? order.items.map(line => `<div class="flex justify-between gap-3 text-xs py-1"><span class="min-w-0">${escapeHtml(line.name)} <span class="text-slate-400">(${escapeHtml(line.qty)})</span></span><b class="shrink-0">${formatRupiah(line.price)}</b></div>`).join('')
+                        : `<div class="text-xs text-slate-500">${escapeHtml(order.type || 'Pesanan')} — ${escapeHtml(order.qty || '')}</div>`;
+                    return `<div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                        <div class="flex flex-wrap justify-between gap-2"><b class="text-xs text-slate-700 dark:text-slate-200">${escapeHtml(info.dayName)}, ${escapeHtml(info.shortLabel)}</b><span class="text-[10px] font-bold ${pay.remaining ? 'text-amber-600' : 'text-emerald-600'}">${pay.remaining ? 'DP / Belum Lunas' : 'Lunas'}</span></div>
+                        ${itemRows}
+                        <div class="border-t border-slate-100 dark:border-slate-700 pt-2 flex justify-between text-xs"><span>Total order</span><b>${formatRupiah(pay.total)}</b></div>
+                        <div class="flex flex-wrap justify-between gap-2 text-[11px]"><span class="text-emerald-600">Dibayar: ${formatRupiah(pay.paid)}</span><span class="text-rose-600">Sisa: ${formatRupiah(pay.remaining)}</span></div>
+                        ${order.note ? `<p class="text-[11px] text-slate-500">Catatan: ${escapeHtml(order.note)}</p>` : ''}
+                    </div>`;
+                }).join('');
+                return `<div class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <button type="button" onclick="toggleCustomerOrderDetail(${index})" class="w-full flex items-center justify-between gap-3 p-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/70">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 flex items-center justify-center font-extrabold shrink-0">${escapeHtml(name.slice(0,1).toUpperCase())}</span>
+                            <div class="min-w-0"><p class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(name)}</p><p class="text-[11px] text-slate-500">${customerOrders.length} order • Total ${formatRupiah(total)}</p></div>
+                        </div>
+                        <div class="text-right shrink-0"><p class="text-xs font-bold text-emerald-600">${formatRupiah(paid)} masuk</p><svg id="customer-order-chevron-${index}" class="w-4 h-4 ml-auto mt-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    </button>
+                    <div id="customer-order-detail-${index}" class="hidden p-3 pt-0 space-y-2 bg-slate-50/70 dark:bg-slate-800/40">${detailRows}
+                        ${remain > 0 ? `<p class="text-xs font-bold text-rose-600 text-right">Total sisa pembayaran: ${formatRupiah(remain)}</p>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
         function renderAll() {
             populateYearFilter();
+            renderCustomerOrderOverview();
             populateCategoryDropdowns();
             renderMobileQuickSummary();
             renderDashboard();
@@ -4047,27 +4177,33 @@ notify pgrst, 'reload schema';</textarea>
         }
 
         async function pushItemToSupabase(item) {
-            if (!isSupabaseConnected()) return false;
+            if (!isSupabaseConnected()) {
+                lastSyncStatus = 'error';
+                lastSyncError = 'Supabase belum dikonfigurasi pada perangkat ini.';
+                updateCloudStatusUI();
+                showToast('Order tersimpan di perangkat, tetapi Supabase belum terhubung. Buka Pengaturan Data → Sinkronisasi Supabase.', 'warning');
+                return false;
+            }
+
             const row = mapRowToSupabase(item);
             try {
+                // Upsert berdasarkan primary key id agar tidak membuat data ganda saat retry.
+                if (!supabaseClient) initSupabaseClient();
                 if (supabaseClient) {
-                    try {
-                        const { error } = await supabaseClient.from(SUPABASE_TABLE).upsert([row], { onConflict: 'id' });
-                        if (error) throw new Error(error.message);
-                    } catch (sdkErr) {
-                        await supabaseRequest(SUPABASE_TABLE, {
-                            method: 'POST',
-                            headers: { 'Prefer': 'resolution=merge-duplicates' },
-                            body: [row]
-                        });
-                    }
+                    const { data, error } = await supabaseClient
+                        .from(SUPABASE_TABLE)
+                        .upsert(row, { onConflict: 'id' })
+                        .select('id');
+                    if (error) throw new Error(error.message || error.details || 'Supabase menolak penyimpanan.');
+                    if (!data || !data.length) throw new Error('Supabase tidak mengonfirmasi penyimpanan data.');
                 } else {
-                    await supabaseRequest(SUPABASE_TABLE, {
+                    await supabaseRequest(`${SUPABASE_TABLE}?on_conflict=id`, {
                         method: 'POST',
-                        headers: { 'Prefer': 'resolution=merge-duplicates' },
+                        headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
                         body: [row]
                     });
                 }
+
                 const now = new Date();
                 lastSyncStatus = 'ok';
                 lastSyncError = '';
@@ -4078,7 +4214,8 @@ notify pgrst, 'reload schema';</textarea>
                 lastSyncStatus = 'error';
                 lastSyncError = err.message || 'Gagal kirim data';
                 updateCloudStatusUI();
-                showToast(`Tersimpan lokal, gagal kirim Cloud: ${formatFriendlySyncError(lastSyncError)}`, 'warning');
+                showToast(`Order tersimpan lokal, tetapi gagal masuk Supabase: ${formatFriendlySyncError(lastSyncError)}`, 'error');
+                console.error('Maira Cake Supabase save error:', err, row);
                 return false;
             }
         }
@@ -4647,13 +4784,14 @@ notify pgrst, 'reload schema';</textarea>
                 const inputDate = document.getElementById('inputDate');
                 if (inputDate) {
                     inputDate.value = getTodayIso();
+                    inputDate.setAttribute('value', getTodayIso());
                     updateSelectedDayPreview();
                 }
 
                 renderCategorySelector();
                 renderOrderLines([]);
                 populateCategoryDropdowns();
-                selectCategory(categories[0]?.name || 'Kue Brownis', false);
+                selectCategory('Pesanan', false);
                 renderPresetChips();
                 switchTab('ringkasan');
                 handleResponsiveLayout(true);
