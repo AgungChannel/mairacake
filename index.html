@@ -198,6 +198,17 @@ table{max-width:100%}
   }, 5000);
 </script>
 
+
+<style id="maira-cloud-logo-final">
+#brandLogoImg,#splashLogoImg{object-fit:contain!important;object-position:center!important}
+#brandLogoImg{background:#fff!important}
+#splashLogoImg{background:#fff!important}
+#headerCloudBtn{min-width:82px}
+@media(max-width:640px){
+  #headerCloudBtn{min-width:70px}
+}
+</style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
@@ -205,7 +216,7 @@ table{max-width:100%}
          SPLASH SCREEN / LOGO LOAD APLIKASI DI HP & DESKTOP
     ========================================================== -->
     <div id="appSplashScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-red-950 via-red-900 to-slate-950 px-6 text-center transition-opacity duration-500">
-        <div class="relative w-64 max-w-[78vw] aspect-[16/10] rounded-[999px] overflow-hidden ring-4 ring-amber-400/90 shadow-2xl bg-red-800 flex items-center justify-center animate-pulse">
+        <div class="relative w-64 h-64 max-w-[78vw] max-h-[78vw] aspect-square rounded-[26%] overflow-hidden border-[4px] border-amber-400/90 shadow-2xl bg-white flex items-center justify-center">
             <!-- Fallback Inline SVG Presisi Maira Cake (Sesuai Maira Cake_2.png) -->
             <svg id="splashLogoSvg" viewBox="0 0 420 260" class="w-full h-full block" aria-label="Logo Load Maira Cake">
                 <defs>
@@ -265,7 +276,7 @@ table{max-width:100%}
             </svg>
             <img id="splashLogoImg" src="Maira Cake_2.png" alt="Logo Load Maira Cake"
                 onerror="handleLogoImgError(this)"
-                class="absolute inset-0 w-full h-full object-contain bg-white/95 p-1">
+                class="absolute inset-0 w-full h-full object-contain bg-white p-2">
         </div>
         <div class="mt-6 flex flex-col items-center gap-2">
             <p class="text-white font-extrabold text-lg tracking-tight">Maira Cake</p>
@@ -287,7 +298,7 @@ table{max-width:100%}
             <!-- Brand Logo Maira Cake -->
             <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button type="button" onclick="triggerLogoUpload()" title="Klik untuk ganti / muat foto logo Maira Cake"
-                    class="group relative w-12 h-9 sm:w-16 sm:h-11 rounded-full overflow-hidden ring-2 ring-amber-400 dark:ring-amber-500/80 shadow-md shrink-0 bg-red-800 focus:outline-none focus:ring-red-600 transition active:scale-95">
+                    class="group relative w-12 h-12 sm:w-16 sm:h-16 rounded-[26%] overflow-hidden border-[2px] border-amber-400 dark:border-amber-500 shadow-md shrink-0 bg-white focus:outline-none focus:ring-2 focus:ring-red-600 transition active:scale-95">
                     <!-- Fallback Inline SVG Oval Merah Crimson & Emas Maira Cake -->
                     <svg id="brandLogoSvg" viewBox="0 0 420 260" class="w-full h-full block" aria-label="Logo Maira Cake">
                         <defs>
@@ -324,7 +335,7 @@ table{max-width:100%}
                     <!-- Foto Asli Maira Cake_2.png (Otomatis fallback ke Maira Cake.png lalu SVG) -->
                     <img id="brandLogoImg" src="Maira Cake_2.png" alt="Logo Maira Cake"
                         onerror="handleLogoImgError(this)"
-                        class="absolute inset-0 w-full h-full object-contain bg-white/95">
+                        class="absolute inset-0 w-full h-full object-contain bg-white p-0.5">
                 </button>
                 <input type="file" id="logoFileInput" accept="image/*" class="hidden" onchange="handleLogoFileChange(event)">
 
@@ -3888,9 +3899,9 @@ notify pgrst, 'reload schema';
             try {
                 const raw = localStorage.getItem(SUPABASE_CFG_KEY);
                 if (raw === 'OFF') {
-                    supabaseConfig = null;
-                    initSupabaseClient();
-                    return;
+                    // Versi Maira Cake ini memakai project bersama sebagai konfigurasi default.
+                    // Abaikan flag OFF lama agar perangkat lama kembali memakai konfigurasi bawaan.
+                    localStorage.removeItem(SUPABASE_CFG_KEY);
                 }
                 if (raw) {
                     const parsed = JSON.parse(raw);
@@ -3914,6 +3925,10 @@ notify pgrst, 'reload schema';
                     key: DEFAULT_SUPABASE_CONFIG.key.trim()
                 };
                 initSupabaseClient();
+                const urlInput = document.getElementById('supaUrlInput');
+                const keyInput = document.getElementById('supaKeyInput');
+                if (urlInput) urlInput.value = supabaseConfig.url;
+                if (keyInput) keyInput.value = supabaseConfig.key;
             }
         }
 
