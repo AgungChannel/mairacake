@@ -1,5 +1,63 @@
-const CACHE_NAME='maira-cake-pwa-v13';
-const SHELL=['./','./index.html','./manifest.json'];
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME);try{await c.addAll(SHELL)}catch(_){}await self.skipWaiting()})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('maira-cake-pwa-')&&k!==CACHE_NAME).map(k=>caches.delete(k)));await self.clients.claim()})()));
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==self.location.origin)return;if(r.mode==='navigate'||u.pathname.endsWith('.html')||u.pathname.endsWith('/')){e.respondWith((async()=>{try{const n=await fetch(r,{cache:'no-store'});if(n.ok)(await caches.open(CACHE_NAME)).put(r,n.clone());return n}catch(_){return(await caches.match(r))||(await caches.match('./index.html'))||Response.error()}})());return}e.respondWith((async()=>{const c=await caches.match(r);if(c)return c;try{const n=await fetch(r);if(n.ok)(await caches.open(CACHE_NAME)).put(r,n.clone());return n}catch(_){return Response.error()}})())});
+const CACHE_NAME = 'maira-cake-v1';
+const STATIC_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './logo.png',
+  './icon-192.png',
+  './icon-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)));
+    }).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  // Jangan cache API Google Sheets agar data selalu terbaru
+  if (req.url.includes('script.google.com') || req.url.includes('script.googleusercontent.com')) {
+    event.respondWith(fetch(req));
+    return;
+  }
+
+  // Network-first untuk HTML, fallback ke cache saat offline
+  if (req.headers.get('accept') && req.headers.get('accept').includes('text/html')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first untuk aset statis lokal
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      return cached || fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      }).catch(() => cached);
+    })
+  );
+});
