@@ -3876,7 +3876,7 @@ notify pgrst, 'reload schema';
         }
 
         function loadSupabaseConfig() {
-            // 1. Cek parameter Auto-Connect di URL (#supa=...)
+            // 1. Konfigurasi sekali pakai melalui URL (#supa=...)
             try {
                 if (location.hash && location.hash.startsWith('#supa=')) {
                     const decoded = JSON.parse(atob(decodeURIComponent(location.hash.slice(6))));
@@ -3889,19 +3889,21 @@ notify pgrst, 'reload schema';
                         supabaseConfig = clean;
                         initSupabaseClient();
                         history.replaceState(null, '', location.pathname + location.search);
-                        showToast('Auto-Connect Cloud berhasil!', 'success');
                         return;
                     }
                 }
-            } catch (e) {}
+            } catch (e) {
+                console.warn('Parameter Supabase URL tidak valid:', e);
+            }
 
-            // 2. Cek konfigurasi tersimpan di localStorage (v2)
+            // 2. Ambil konfigurasi perangkat. Nilai "OFF" versi lama harus dihapus
+            // dan TIDAK boleh diteruskan ke JSON.parse (penyebab config menjadi null).
+            let raw = null;
             try {
-                const raw = localStorage.getItem(SUPABASE_CFG_KEY);
+                raw = localStorage.getItem(SUPABASE_CFG_KEY);
                 if (raw === 'OFF') {
-                    // Versi Maira Cake ini memakai project bersama sebagai konfigurasi default.
-                    // Abaikan flag OFF lama agar perangkat lama kembali memakai konfigurasi bawaan.
                     localStorage.removeItem(SUPABASE_CFG_KEY);
+                    raw = null;
                 }
                 if (raw) {
                     const parsed = JSON.parse(raw);
@@ -3911,14 +3913,19 @@ notify pgrst, 'reload schema';
                             key: String(parsed.key).trim()
                         };
                         initSupabaseClient();
+                        const urlInput = document.getElementById('supaUrlInput');
+                        const keyInput = document.getElementById('supaKeyInput');
+                        if (urlInput) urlInput.value = supabaseConfig.url;
+                        if (keyInput) keyInput.value = supabaseConfig.key;
                         return;
                     }
                 }
             } catch (e) {
-                supabaseConfig = null;
+                console.warn('Konfigurasi Supabase lokal tidak valid, memakai konfigurasi default:', e);
+                localStorage.removeItem(SUPABASE_CFG_KEY);
             }
 
-            // 3. Gunakan konfigurasi bawaan Maira Cake agar HP & Laptop langsung tersinkron
+            // 3. Konfigurasi default Maira Cake untuk perangkat baru/lama.
             if (DEFAULT_SUPABASE_CONFIG.url && DEFAULT_SUPABASE_CONFIG.key) {
                 supabaseConfig = {
                     url: DEFAULT_SUPABASE_CONFIG.url.trim().replace(/\/+$/, ''),
@@ -3929,6 +3936,9 @@ notify pgrst, 'reload schema';
                 const keyInput = document.getElementById('supaKeyInput');
                 if (urlInput) urlInput.value = supabaseConfig.url;
                 if (keyInput) keyInput.value = supabaseConfig.key;
+            } else {
+                supabaseConfig = null;
+                supabaseClient = null;
             }
         }
 
@@ -4841,5 +4851,21 @@ notify pgrst, 'reload schema';
             }
         });
     </script>
-</body>
+
+<script id="maira-menu-fallback">
+document.addEventListener('click', function(event) {
+    const desktop = event.target.closest && event.target.closest('.desktop-tab[data-tab]');
+    if (desktop && typeof window.switchTab === 'function') {
+        event.preventDefault();
+        window.switchTab(desktop.getAttribute('data-tab'));
+        return;
+    }
+    const mobile = event.target.closest && event.target.closest('.mnav-btn[data-mnav]');
+    if (mobile && typeof window.switchMobileView === 'function') {
+        event.preventDefault();
+        window.switchMobileView(mobile.getAttribute('data-mnav'));
+    }
+});
+</script>
+\n</body>
 </html>
