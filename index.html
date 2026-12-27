@@ -185,6 +185,19 @@ table{max-width:100%}
 }
 </style>
 
+
+<script id="maira-splash-emergency">
+  // Failsafe terpisah: jangan biarkan splash menggantung jika proses inisialisasi utama gagal.
+  window.setTimeout(function () {
+    var splash = document.getElementById('appSplashScreen');
+    if (splash) {
+      splash.style.opacity = '0';
+      splash.style.pointerEvents = 'none';
+      window.setTimeout(function () { splash.style.display = 'none'; }, 500);
+    }
+  }, 5000);
+</script>
+
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
