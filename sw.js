@@ -1,49 +1,5 @@
-const CACHE_NAME = 'maira-cake-pwa-v12';
-const APP_SHELL = ['./', './index.html', './manifest.json'];
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    try { await cache.addAll(APP_SHELL); } catch (e) { console.warn('Precache warning', e); }
-    await self.skipWaiting();
-  })());
-});
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k.startsWith('maira-cake-pwa-') && k !== CACHE_NAME).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
-});
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
-    event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req, {cache:'no-store'});
-        if (fresh && fresh.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(req, fresh.clone());
-        }
-        return fresh;
-      } catch (e) {
-        return (await caches.match(req)) || (await caches.match('./index.html')) || Response.error();
-      }
-    })());
-    return;
-  }
-  event.respondWith((async () => {
-    const cached = await caches.match(req);
-    if (cached) return cached;
-    try {
-      const fresh = await fetch(req);
-      if (fresh && fresh.ok) {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(req, fresh.clone());
-      }
-      return fresh;
-    } catch (e) { return Response.error(); }
-  })());
-});
+const CACHE_NAME='maira-cake-pwa-v13';
+const SHELL=['./','./index.html','./manifest.json'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME);try{await c.addAll(SHELL)}catch(_){}await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('maira-cake-pwa-')&&k!==CACHE_NAME).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);if(u.origin!==self.location.origin)return;if(r.mode==='navigate'||u.pathname.endsWith('.html')||u.pathname.endsWith('/')){e.respondWith((async()=>{try{const n=await fetch(r,{cache:'no-store'});if(n.ok)(await caches.open(CACHE_NAME)).put(r,n.clone());return n}catch(_){return(await caches.match(r))||(await caches.match('./index.html'))||Response.error()}})());return}e.respondWith((async()=>{const c=await caches.match(r);if(c)return c;try{const n=await fetch(r);if(n.ok)(await caches.open(CACHE_NAME)).put(r,n.clone());return n}catch(_){return Response.error()}})())});

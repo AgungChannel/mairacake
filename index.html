@@ -214,7 +214,8 @@ table{max-width:100%}
 #headerSettingsBtn,#headerCloudBtn,#headerQuickSyncBtn{position:relative;z-index:30;pointer-events:auto;cursor:pointer}
 header{position:relative;z-index:40}
 </style>
-\n</head>
+
+</head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white transition-colors duration-300 min-h-screen flex flex-col overflow-x-hidden">
 
     <!-- =========================================================
@@ -4807,7 +4808,73 @@ notify pgrst, 'reload schema';
                 }
             }
         });
-    </script>
+    
+
+        // Ekspos semua fungsi handler agar atribut onclick/onchange selalu dapat menemukannya.
+        Object.assign(window, {
+            addOrderLine: addOrderLine,
+            addQuickDpAmount: addQuickDpAmount,
+            applyFilters: applyFilters,
+            closeCategoryModal: closeCategoryModal,
+            closeDataModal: closeDataModal,
+            closeEditModal: closeEditModal,
+            closeModernMsgBox: closeModernMsgBox,
+            closePwaInstallModal: closePwaInstallModal,
+            closeRecapTextModal: closeRecapTextModal,
+            closeSupabaseModal: closeSupabaseModal,
+            confirmClearAllData: confirmClearAllData,
+            confirmDeleteOrder: confirmDeleteOrder,
+            confirmLoadSampleData: confirmLoadSampleData,
+            confirmSettleOrder: confirmSettleOrder,
+            copyAutoConnectLink: copyAutoConnectLink,
+            copyRecapText: copyRecapText,
+            copySupabaseSql: copySupabaseSql,
+            deleteCustomCategory: deleteCustomCategory,
+            disconnectSupabase: disconnectSupabase,
+            downloadAppIconPng: downloadAppIconPng,
+            downloadManifestFile: downloadManifestFile,
+            downloadServiceWorkerFile: downloadServiceWorkerFile,
+            escapeHtml: escapeHtml,
+            exportToExcel: exportToExcel,
+            formatCurrencyInput: formatCurrencyInput,
+            handleAddCategory: handleAddCategory,
+            handleEditSubmit: handleEditSubmit,
+            handleFormSubmit: handleFormSubmit,
+            handleLogoFileChange: handleLogoFileChange,
+            handleSupabaseConnect: handleSupabaseConnect,
+            manualSyncSupabase: manualSyncSupabase,
+            openCategoryModal: openCategoryModal,
+            openEditModal: openEditModal,
+            openPwaInstallModal: openPwaInstallModal,
+            openRecapTextModal: openRecapTextModal,
+            openSupabaseModal: openSupabaseModal,
+            quickFilterPendingDp: quickFilterPendingDp,
+            renderAllOrdersTable: renderAllOrdersTable,
+            renderCustomerOrderOverview: renderCustomerOrderOverview,
+            resetAllOrdersFilters: resetAllOrdersFilters,
+            resetFilters: resetFilters,
+            resetPwaCacheAndReload: resetPwaCacheAndReload,
+            selectCategory: selectCategory,
+            selectEditPaymentStatus: selectEditPaymentStatus,
+            selectNewColorKey: selectNewColorKey,
+            selectPaymentStatus: selectPaymentStatus,
+            selectPresetChip: selectPresetChip,
+            setQuickDpPercent: setQuickDpPercent,
+            switchMobileView: switchMobileView,
+            switchTab: switchTab,
+            syncFromSupabase: syncFromSupabase,
+            toggleCustomerOrderDetail: toggleCustomerOrderDetail,
+            toggleEditCustomName: toggleEditCustomName,
+            toggleTheme: toggleTheme,
+            triggerLogoUpload: triggerLogoUpload,
+            triggerPwaInstall: triggerPwaInstall,
+            updateDpPreview: updateDpPreview,
+            updateEditDpPreview: updateEditDpPreview,
+            updateOrderLinesTotal: updateOrderLinesTotal,
+            updateSelectedDayPreview: updateSelectedDayPreview,
+            uploadLocalToSupabase: uploadLocalToSupabase
+        });
+</script>
 
 <script id="maira-menu-fallback">
 document.addEventListener('click', function(event) {
@@ -4840,5 +4907,36 @@ document.addEventListener('click', function (event) {
     }
 });
 </script>
-\n</body>
+\n
+<script id="maira-interaction-unblock">
+(function () {
+  function releaseSplash() {
+    const splash = document.getElementById('appSplashScreen');
+    if (!splash) return;
+    splash.style.pointerEvents = 'none';
+    splash.style.display = 'none';
+    splash.setAttribute('aria-hidden', 'true');
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(releaseSplash, 1800);
+  });
+  window.addEventListener('load', releaseSplash);
+  setTimeout(releaseSplash, 6500);
+})();
+</script>
+
+
+<script id="maira-click-delegation-v13">
+document.addEventListener('click', function (event) {
+  const target = event.target && event.target.closest ? event.target.closest('button,[role="button"]') : null;
+  if (!target) return;
+  if (target.id === 'headerSettingsBtn' || target.id === 'headerCloudBtn') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (typeof window.openSupabaseModal === 'function') window.openSupabaseModal();
+  }
+}, true);
+</script>
+
+</body>
 </html>
