@@ -457,7 +457,7 @@
                 <label class="block text-xs font-bold text-stone-600 mb-1.5">Tanggal Pesan <span class="text-rose-500">*</span></label>
                 <div class="relative flex items-center w-full px-3.5 py-2.5 min-h-[42px] rounded-xl border border-stone-200 focus-within:border-[#B31B0E] focus-within:ring-2 focus-within:ring-red-100 bg-white transition">
                   <i class="fa-regular fa-calendar text-[#B31B0E]/80 text-sm mr-2.5 shrink-0"></i>
-                  <span id="inp-date-display" class="text-sm font-semibold text-stone-800 select-none flex-1">dd-mmm-yyyy</span>
+                  <span id="inp-date-display" class="text-xs sm:text-sm font-semibold text-stone-800 select-none flex-1 truncate">Hari, dd-mmm-yyyy</span>
                   <i class="fa-solid fa-chevron-down text-stone-400 text-[10px] ml-2 shrink-0"></i>
                   <input id="inp-date" type="date" required onchange="updateOrderDateDisplay()" onclick="try{this.showPicker && this.showPicker();}catch(e){}"
                     aria-label="Tanggal Pesan"
@@ -1222,7 +1222,7 @@
         return `${fullIso[1]}-${fullIso[2]}-${fullIso[3]}`;
       }
 
-      const dmy = s.match(/^(\d{1,2})[-\/\s]([A-Za-z]{3})[-\/\s](\d{4})$/);
+      const dmy = s.match(/^(?:[A-Za-z]+,\s*)?(\d{1,2})[-\/\s]([A-Za-z]{3})[-\/\s](\d{4})$/);
       if (dmy) {
         const mMap = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
         const mm = mMap[dmy[2].toLowerCase()];
@@ -1242,12 +1242,14 @@
       return { y, m, d, norm };
     }
 
-    // Format utama tanggal aplikasi & nota: dd-mmm-yyyy (contoh: 27-Des-2026)
+    // Format utama tanggal aplikasi & nota: Hari, dd-mmm-yyyy (contoh: Rabu, 30-Des-2026)
     function formatDateID(dateStr) {
       if (!dateStr) return '-';
       const { y, m, d } = parseDateParts(dateStr);
       if (!y || !m || !d) return String(dateStr);
-      return `${pad2(d)}-${MONTH_SHORT[m - 1] || 'Jan'}-${y}`;
+      const dt = new Date(y, m - 1, d);
+      const dayName = DAY_NAMES[dt.getDay()] || '';
+      return `${dayName ? dayName + ', ' : ''}${pad2(d)}-${MONTH_SHORT[m - 1] || 'Jan'}-${y}`;
     }
 
     function formatDateLongID(dateStr) {
@@ -2730,7 +2732,7 @@
       const inp = document.getElementById('inp-date');
       const disp = document.getElementById('inp-date-display');
       if (inp && disp) {
-        disp.textContent = inp.value ? formatDateID(inp.value) : 'dd-mmm-yyyy';
+        disp.textContent = inp.value ? formatDateID(inp.value) : 'Hari, dd-mmm-yyyy';
       }
     }
 
@@ -2742,12 +2744,12 @@
       if (!inp || !disp) return;
       if (inp.value) {
         disp.textContent = formatDateID(inp.value);
-        disp.className = 'text-sm font-semibold text-amber-900 select-none flex-1 truncate';
+        disp.className = 'text-xs sm:text-sm font-semibold text-amber-900 select-none flex-1 truncate';
         if (clearBtn) { clearBtn.classList.remove('hidden'); clearBtn.classList.add('inline-flex'); }
         if (chev) chev.classList.add('hidden');
       } else {
         disp.textContent = 'Sama tgl pesan';
-        disp.className = 'text-sm font-semibold text-stone-400 select-none flex-1 truncate';
+        disp.className = 'text-xs sm:text-sm font-semibold text-stone-400 select-none flex-1 truncate';
         if (clearBtn) { clearBtn.classList.add('hidden'); clearBtn.classList.remove('inline-flex'); }
         if (chev) chev.classList.remove('hidden');
       }
@@ -3414,7 +3416,7 @@
         <div class="bg-white rounded-3xl p-4 border border-orange-100 shadow-card flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <span class="text-xs font-extrabold text-stone-700">Pilih Tanggal:</span>
-            <div class="relative flex items-center px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/60 min-w-[165px]">
+            <div class="relative flex items-center px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/60 min-w-[205px]">
               <i class="fa-regular fa-calendar text-amber-700 text-xs mr-2"></i>
               <span class="text-xs font-extrabold text-stone-800 flex-1">${formatDateID(selDate)}</span>
               <i class="fa-solid fa-chevron-down text-stone-400 text-[10px] ml-2"></i>
