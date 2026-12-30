@@ -204,6 +204,14 @@
 
       <!-- Status Sinkronisasi & Tombol Install PWA -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <!-- Tombol Lonceng Pengingat Produksi Hari Ini -->
+        <button id="btn-prod-notif" type="button" onclick="openProductionModal('today')" title="Pengingat Produksi Hari Ini"
+          class="relative inline-flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 gap-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100">
+          <i id="prod-notif-icon" class="fa-solid fa-bell text-amber-600 text-xs sm:text-sm"></i>
+          <span class="hidden lg:inline">Produksi</span>
+          <span id="prod-notif-badge" class="hidden absolute -top-1 -right-1 sm:static sm:inline-flex min-w-[18px] h-[18px] px-1 rounded-full bg-[#B31B0E] text-white text-[10px] font-extrabold items-center justify-center shadow-sm">0</span>
+        </button>
+
         <button id="btn-sync-status" type="button" onclick="handleSyncClick()" title="Klik untuk sinkronisasi data sekarang"
           class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100">
           <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -308,6 +316,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Pengingat Produksi Hari Ini (Tampil otomatis di Beranda) -->
+      <div id="dash-production-reminder"></div>
 
       <!-- 4 Kartu KPI Utama -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -431,7 +442,7 @@
         <div class="lg:col-span-8 space-y-5">
           <!-- Data Pemesan & Tanggal -->
           <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label class="block text-xs font-bold text-stone-600 mb-1.5">Nama Pemesan <span class="text-rose-500">*</span></label>
                 <div class="relative">
@@ -450,6 +461,22 @@
                   <i class="fa-solid fa-chevron-down text-stone-400 text-[10px] ml-2 shrink-0"></i>
                   <input id="inp-date" type="date" required onchange="updateOrderDateDisplay()" onclick="try{this.showPicker && this.showPicker();}catch(e){}"
                     aria-label="Tanggal Pesan"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-stone-600 mb-1.5">Tgl Produksi / Ambil <span class="text-stone-400 font-normal">(opsional)</span></label>
+                <div class="relative flex items-center w-full px-3.5 py-2.5 min-h-[42px] rounded-xl border border-stone-200 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-100 bg-white transition">
+                  <i class="fa-solid fa-fire-burner text-amber-600 text-sm mr-2.5 shrink-0"></i>
+                  <span id="inp-pickup-display" class="text-sm font-semibold text-stone-500 select-none flex-1 truncate">Sama tgl pesan</span>
+                  <button id="btn-clear-pickup" type="button" onclick="clearPickupDate(event)" title="Kosongkan tanggal ambil"
+                    class="hidden relative z-20 w-5 h-5 rounded-full bg-stone-100 hover:bg-rose-100 text-stone-500 hover:text-rose-600 items-center justify-center text-[10px] ml-1 shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                  <i id="ico-pickup-chevron" class="fa-solid fa-chevron-down text-stone-400 text-[10px] ml-2 shrink-0"></i>
+                  <input id="inp-pickup-date" type="date" onchange="updateOrderPickupDateDisplay()" onclick="try{this.showPicker && this.showPicker();}catch(e){}"
+                    aria-label="Tanggal Produksi atau Ambil"
                     class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
                 </div>
               </div>
@@ -973,6 +1000,70 @@
     </div>
   </div>
 
+  <!-- ============== MODAL: PENGINGAT PRODUKSI HARI INI & BESOK ============== -->
+  <div id="modal-production" class="hidden fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center overflow-y-auto" onclick="if(event.target===this) closeModal('modal-production')">
+    <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-orange-100 overflow-hidden max-h-[92vh] flex flex-col">
+      <!-- Header Modal -->
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#B31B0E] to-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i class="fa-solid fa-bell"></i>
+          </span>
+          <div class="min-w-0">
+            <h3 class="font-extrabold text-sm sm:text-base text-stone-900 truncate">Pengingat Produksi Dapur</h3>
+            <p id="prod-modal-subtitle" class="text-[11px] font-semibold text-amber-800 truncate"></p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('modal-production')" class="w-8 h-8 rounded-full hover:bg-amber-200/60 text-stone-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Tab Hari Ini vs Besok -->
+      <div class="px-5 pt-3 pb-2 bg-white border-b border-stone-100 flex items-center gap-2">
+        <button id="prod-tab-today" type="button" onclick="switchProductionModalTab('today')"
+          class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition">
+          Hari Ini
+        </button>
+        <button id="prod-tab-tomorrow" type="button" onclick="switchProductionModalTab('tomorrow')"
+          class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition">
+          Persiapan Besok
+        </button>
+      </div>
+
+      <!-- Isi Daftar Produksi -->
+      <div id="prod-modal-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+
+      <!-- Footer Aksi Cepat & Notifikasi Browser -->
+      <div class="p-4 border-t border-stone-100 bg-stone-50 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white border border-stone-200">
+          <div class="flex items-center gap-2 min-w-0">
+            <i id="browser-notif-icon" class="fa-solid fa-bell-slash text-stone-400 text-sm shrink-0"></i>
+            <div class="min-w-0">
+              <p class="text-[11px] font-extrabold text-stone-800">Notifikasi Pop-up HP / Browser</p>
+              <p id="browser-notif-status" class="text-[10px] text-stone-500 truncate">Aktifkan pengingat otomatis saat ada order hari ini</p>
+            </div>
+          </div>
+          <button id="btn-toggle-browser-notif" type="button" onclick="toggleBrowserNotif()"
+            class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition active:scale-95">
+            Aktifkan
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="copyProductionSummaryText()"
+            class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-regular fa-copy"></i> Salin Daftar Kue
+          </button>
+          <button type="button" onclick="shareProductionToWhatsApp()"
+            class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-brands fa-whatsapp text-sm"></i> Kirim WA Dapur
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ======================== TOAST NOTIFICATION ======================== -->
   <div id="toast-container" class="fixed top-16 right-3 sm:right-6 z-[60] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none no-print"></div>
 
@@ -996,7 +1087,9 @@
       GSHEET_URL: 'maira_cake_gsheet_url_v1',
       CUSTOM_LOGO: 'maira_cake_custom_logo_v1',
       PENDING_QUEUE: 'maira_cake_pending_queue_v1',
-      LAST_SYNC: 'maira_cake_last_sync_v1'
+      LAST_SYNC: 'maira_cake_last_sync_v1',
+      PROD_DONE: 'maira_cake_prod_done_v1',
+      NOTIF_PREF: 'maira_cake_notif_pref_v1'
     };
 
     const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -1038,7 +1131,11 @@
       autoSyncTimer: null,
       charts: { dash7: null, month: null, year: null },
       deferredPrompt: null,
-      lastRecapExport: null
+      lastRecapExport: null,
+      prodDoneMap: {},
+      prodModalTab: 'today',
+      browserNotifEnabled: false,
+      startupAlertSignature: ''
     };
 
     let confirmCallback = null;
@@ -1525,6 +1622,18 @@
       }
 
       state.lastSyncAt = Number(safeGetStorage(STORAGE_KEYS.LAST_SYNC)) || 0;
+
+      // Muat status checklist produksi & preferensi notifikasi browser
+      const rawProdDone = safeGetStorage(STORAGE_KEYS.PROD_DONE);
+      if (rawProdDone) {
+        try {
+          const parsed = JSON.parse(rawProdDone);
+          state.prodDoneMap = (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (e) {
+          state.prodDoneMap = {};
+        }
+      }
+      state.browserNotifEnabled = safeGetStorage(STORAGE_KEYS.NOTIF_PREF) === '1';
     }
 
     function saveLocalState() {
@@ -1690,6 +1799,7 @@
         safeSetStorage(STORAGE_KEYS.LAST_SYNC, String(state.lastSyncAt));
         saveLocalState();
         refreshAllViews();
+        maybeTriggerStartupProductionAlert();
         if (showToastFlag) {
           showToast(`Sinkron berhasil! ${state.orders.length} orderan dimuat dari Google Sheets.`, 'success');
         }
@@ -1861,6 +1971,9 @@
       const greet = document.getElementById('today-greeting-date');
       if (greet) greet.textContent = formatDateLongID(today);
 
+      // Perbarui pengingat produksi hari ini di Beranda & lonceng header
+      renderProductionReminder();
+
       const todayOrders = state.orders.filter((o) => o.date === today);
       const monthOrders = state.orders.filter((o) => o.date.startsWith(thisMonth));
       const unpaidOrders = state.orders.filter((o) => o.remaining > 0);
@@ -2003,6 +2116,551 @@
     }
 
     /*************************************************************************
+     * 7B. NOTIFIKASI & PENGINGAT PRODUKSI HARI INI (CHECKLIST DAPUR & BELL)
+     *************************************************************************/
+    // Tentukan tanggal produksi order (utamakan Tgl Produksi/Ambil jika diisi, fallback ke Tanggal Pesan)
+    function getOrderProductionDate(o) {
+      return (o && (o.pickupDate || o.eventDate)) ? normalizeDateStr(o.pickupDate || o.eventDate) : normalizeDateStr(o && o.date);
+    }
+
+    function isOrderProdDone(orderId) {
+      return !!state.prodDoneMap[orderId];
+    }
+
+    function saveProdDoneMap() {
+      safeSetStorage(STORAGE_KEYS.PROD_DONE, JSON.stringify(state.prodDoneMap));
+    }
+
+    // Rekap orderan & jumlah kue yang harus diproduksi pada tanggal tertentu
+    function getProductionDataForDate(dateStr) {
+      const target = normalizeDateStr(dateStr);
+      const orders = state.orders.filter((o) => getOrderProductionDate(o) === target);
+
+      const cakeMap = new Map();
+      let totalQty = 0;
+      let doneCount = 0;
+
+      orders.forEach((o) => {
+        const done = isOrderProdDone(o.id);
+        if (done) doneCount += 1;
+
+        (o.items || []).forEach((it) => {
+          const qty = Number(it.qty) || 0;
+          totalQty += qty;
+          const unit = it.unit || 'Dus';
+          const key = `${it.name.trim().toLowerCase()}__${unit.trim().toLowerCase()}`;
+          if (!cakeMap.has(key)) {
+            cakeMap.set(key, { name: it.name, unit, qty: 0, pendingQty: 0, doneQty: 0 });
+          }
+          const entry = cakeMap.get(key);
+          entry.qty += qty;
+          if (done) entry.doneQty += qty;
+          else entry.pendingQty += qty;
+        });
+      });
+
+      const cakes = [...cakeMap.values()].sort((a, b) => b.pendingQty - a.pendingQty || b.qty - a.qty);
+      const pendingCount = Math.max(0, orders.length - doneCount);
+
+      return {
+        dateStr: target,
+        orders,
+        cakes,
+        totalOrders: orders.length,
+        totalQty,
+        doneCount,
+        pendingCount
+      };
+    }
+
+    function toggleOrderProdDone(orderId) {
+      if (!orderId) return;
+      const o = state.orders.find((x) => x.id === orderId);
+      if (state.prodDoneMap[orderId]) {
+        delete state.prodDoneMap[orderId];
+        showToast(`Order ${o ? o.customerName : orderId} ditandai belum selesai.`, 'info');
+      } else {
+        state.prodDoneMap[orderId] = Date.now();
+        showToast(`Mantap! Produksi order ${o ? o.customerName : orderId} selesai dikerjakan.`, 'success');
+      }
+      saveProdDoneMap();
+      renderProductionReminder();
+      const modal = document.getElementById('modal-production');
+      if (modal && !modal.classList.contains('hidden')) {
+        renderProductionModalContent();
+      }
+    }
+
+    // Mainkan nada pengingat lembut dengan Web Audio API (tanpa file audio eksternal)
+    function playGentleReminderChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    // Render badge lonceng di header & kartu Pengingat Produksi Hari Ini di Beranda
+    function renderProductionReminder() {
+      const todayStr = getTodayStr();
+      const tomorrowStr = addDaysFromToday(1);
+      const todayData = getProductionDataForDate(todayStr);
+      const tomorrowData = getProductionDataForDate(tomorrowStr);
+
+      // 1. Update tombol lonceng di header
+      const bellBtn = document.getElementById('btn-prod-notif');
+      const bellIcon = document.getElementById('prod-notif-icon');
+      const badge = document.getElementById('prod-notif-badge');
+      if (badge && bellBtn && bellIcon) {
+        if (todayData.pendingCount > 0) {
+          badge.textContent = String(todayData.pendingCount);
+          badge.classList.remove('hidden');
+          badge.classList.add('inline-flex');
+          bellBtn.className = 'relative inline-flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 gap-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-rose-50 text-[#B31B0E] border-rose-200 hover:bg-rose-100';
+          bellIcon.className = 'fa-solid fa-bell text-[#B31B0E] text-xs sm:text-sm animate-bounce';
+        } else if (todayData.totalOrders > 0) {
+          badge.textContent = '✓';
+          badge.classList.remove('hidden');
+          badge.classList.add('inline-flex');
+          badge.className = 'absolute -top-1 -right-1 sm:static inline-flex min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold items-center justify-center shadow-sm';
+          bellBtn.className = 'relative inline-flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 gap-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+          bellIcon.className = 'fa-solid fa-bell text-emerald-600 text-xs sm:text-sm';
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('inline-flex');
+          badge.className = 'hidden absolute -top-1 -right-1 sm:static min-w-[18px] h-[18px] px-1 rounded-full bg-[#B31B0E] text-white text-[10px] font-extrabold items-center justify-center shadow-sm';
+          bellBtn.className = 'relative inline-flex items-center justify-center w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 gap-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition active:scale-95 bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100';
+          bellIcon.className = 'fa-solid fa-bell text-amber-600 text-xs sm:text-sm';
+        }
+        if (todayData.pendingCount > 0) {
+          badge.className = 'absolute -top-1 -right-1 sm:static inline-flex min-w-[18px] h-[18px] px-1 rounded-full bg-[#B31B0E] text-white text-[10px] font-extrabold items-center justify-center shadow-sm';
+        }
+      }
+
+      // 2. Render Kartu Pengingat di Beranda
+      const wrap = document.getElementById('dash-production-reminder');
+      if (!wrap) return;
+
+      // Jika hari ini tidak ada jadwal produksi
+      if (todayData.totalOrders === 0) {
+        wrap.innerHTML = `
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border border-amber-200/80 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-mug-hot"></i>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-extrabold text-sm text-stone-800">Tidak Ada Jadwal Produksi Hari Ini (${formatDateID(todayStr)})</h3>
+                <p class="text-[11px] text-stone-500 mt-0.5">
+                  ${tomorrowData.totalOrders > 0
+                    ? `Persiapan besok (${formatDateID(tomorrowStr)}): <b class="text-amber-700">${tomorrowData.totalOrders} order · ${tomorrowData.totalQty} item kue</b>.`
+                    : 'Dapur santai hari ini. Order baru untuk hari ini akan langsung muncul di sini.'}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${tomorrowData.totalOrders > 0 ? `
+                <button type="button" onclick="openProductionModal('tomorrow')"
+                  class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold transition">
+                  <i class="fa-solid fa-calendar-day mr-1"></i>Lihat Besok (${tomorrowData.totalOrders})
+                </button>
+              ` : `
+                <button type="button" onclick="openProductionModal('today')"
+                  class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+                  <i class="fa-solid fa-bell mr-1"></i>Atur Pengingat
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const allDone = todayData.pendingCount === 0;
+      const borderClass = allDone ? 'border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white' : 'border-amber-300 bg-gradient-to-br from-amber-50/90 via-orange-50/40 to-white';
+      const pct = todayData.totalOrders > 0 ? Math.round((todayData.doneCount / todayData.totalOrders) * 100) : 0;
+
+      wrap.innerHTML = `
+        <div class="rounded-3xl p-4 sm:p-5 border-2 shadow-card space-y-3.5 ${borderClass}">
+          <!-- Header Pengingat -->
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-2xl ${allDone ? 'bg-emerald-600' : 'bg-gradient-to-br from-[#B31B0E] to-amber-500'} text-white flex items-center justify-center text-base shadow-sm shrink-0">
+                <i class="fa-solid ${allDone ? 'fa-circle-check' : 'fa-bell'}"></i>
+              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h3 class="font-extrabold text-sm sm:text-base text-stone-900">
+                    ${allDone ? 'Semua Produksi Hari Ini Selesai!' : 'Pengingat Produksi Hari Ini'}
+                  </h3>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${allDone ? 'bg-emerald-100 text-emerald-800' : 'bg-[#B31B0E] text-white'}">
+                    ${allDone ? `${todayData.totalOrders}/${todayData.totalOrders} Selesai` : `${todayData.pendingCount} Perlu Dikerjakan`}
+                  </span>
+                </div>
+                <p class="text-[11px] text-stone-600 font-medium mt-0.5">
+                  ${formatDateLongID(todayStr)} · Total <b>${todayData.totalOrders} order</b> (${todayData.totalQty} item kue)
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              ${tomorrowData.totalOrders > 0 ? `
+                <button type="button" onclick="openProductionModal('tomorrow')"
+                  class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold transition">
+                  Besok: ${tomorrowData.totalOrders} order
+                </button>
+              ` : ''}
+              <button type="button" onclick="openProductionModal('today')"
+                class="px-3 py-1.5 rounded-xl bg-[#B31B0E] hover:bg-[#88130A] text-white text-[11px] font-extrabold shadow-sm transition active:scale-95">
+                <i class="fa-solid fa-list-check mr-1"></i>Kelola & Bagikan
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar Pengerjaan -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-[10px] font-bold text-stone-500">
+              <span>Progres Produksi Hari Ini</span>
+              <span class="${allDone ? 'text-emerald-700' : 'text-[#B31B0E]'}">${todayData.doneCount} dari ${todayData.totalOrders} order selesai (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-stone-200/80 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${allDone ? 'bg-emerald-500' : 'bg-gradient-to-r from-[#B31B0E] to-amber-500'}" style="width: ${pct}%"></div>
+            </div>
+          </div>
+
+          <!-- Ringkasan Kue yang Harus Dibuat Hari Ini -->
+          <div class="space-y-1.5">
+            <p class="text-[11px] font-extrabold text-stone-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-fire-burner text-amber-600"></i> Yang Harus Diproduksi Hari Ini:
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              ${todayData.cakes.map((c) => {
+                const cakeDone = c.pendingQty === 0;
+                return `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold ${
+                    cakeDone
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700 line-through opacity-75'
+                      : 'bg-white border-amber-200 text-stone-800 shadow-sm'
+                  }">
+                    <span>${escapeHtml(c.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                      cakeDone ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-stone-950'
+                    }">${c.qty} ${escapeHtml(c.unit)}</span>
+                  </span>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Checklist Orderan Hari Ini -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${todayData.orders.map((o) => {
+              const done = isOrderProdDone(o.id);
+              const itemsStr = (o.items || []).map((i) => `${i.name} (${i.qty} ${i.unit})`).join(', ');
+              return `
+                <div class="flex items-start gap-2.5 p-2.5 rounded-2xl border transition ${
+                  done ? 'bg-emerald-50/50 border-emerald-200/80 opacity-80' : 'bg-white border-amber-200/80'
+                }">
+                  <button type="button" onclick="toggleOrderProdDone('${escapeHtml(o.id)}')" title="${done ? 'Tandai belum selesai' : 'Tandai selesai dikerjakan'}"
+                    class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
+                      done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-amber-400 text-transparent hover:border-[#B31B0E]'
+                    }">
+                    <i class="fa-solid fa-check text-[11px]"></i>
+                  </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <p class="text-xs font-extrabold truncate ${done ? 'line-through text-stone-500' : 'text-stone-900'}">${escapeHtml(o.customerName)}</p>
+                      ${getStatusBadgeHtml(o.status)}
+                    </div>
+                    <p class="text-[11px] text-stone-600 leading-snug mt-0.5 break-words">${escapeHtml(itemsStr)}</p>
+                    ${o.notes ? `<p class="text-[10px] italic text-amber-800 mt-0.5"><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(o.notes)}</p>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function openProductionModal(tab = 'today') {
+      state.prodModalTab = tab === 'tomorrow' ? 'tomorrow' : 'today';
+      renderProductionModalContent();
+      updateBrowserNotifUI();
+      document.getElementById('modal-production').classList.remove('hidden');
+    }
+
+    function switchProductionModalTab(tab) {
+      state.prodModalTab = tab === 'tomorrow' ? 'tomorrow' : 'today';
+      renderProductionModalContent();
+    }
+
+    function renderProductionModalContent() {
+      const isToday = state.prodModalTab !== 'tomorrow';
+      const targetDate = isToday ? getTodayStr() : addDaysFromToday(1);
+      const todayData = getProductionDataForDate(getTodayStr());
+      const tomorrowData = getProductionDataForDate(addDaysFromToday(1));
+      const data = isToday ? todayData : tomorrowData;
+
+      const subEl = document.getElementById('prod-modal-subtitle');
+      if (subEl) subEl.textContent = `${isToday ? 'Hari Ini' : 'Besok'} · ${formatDateLongID(targetDate)}`;
+
+      const tToday = document.getElementById('prod-tab-today');
+      const tTom = document.getElementById('prod-tab-tomorrow');
+      if (tToday) {
+        tToday.textContent = `Hari Ini (${todayData.pendingCount}/${todayData.totalOrders})`;
+        tToday.className = `flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+          isToday ? 'bg-[#B31B0E] text-white shadow-sm' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+        }`;
+      }
+      if (tTom) {
+        tTom.textContent = `Besok (${tomorrowData.totalOrders})`;
+        tTom.className = `flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition ${
+          !isToday ? 'bg-amber-500 text-white shadow-sm' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+        }`;
+      }
+
+      const body = document.getElementById('prod-modal-body');
+      if (!body) return;
+
+      if (data.totalOrders === 0) {
+        body.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center text-2xl">
+              <i class="fa-solid fa-mug-hot"></i>
+            </div>
+            <p class="text-sm font-extrabold text-stone-700">Belum ada jadwal produksi ${isToday ? 'hari ini' : 'besok'}</p>
+            <p class="text-xs text-stone-400 max-w-xs mx-auto">Orderan dengan tanggal pesan atau tanggal ambil <b>${formatDateID(targetDate)}</b> akan otomatis muncul sebagai pengingat di sini.</p>
+          </div>
+        `;
+        return;
+      }
+
+      body.innerHTML = `
+        <!-- Ringkasan Angka -->
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-2xl bg-amber-50 border border-amber-200/80 p-2.5">
+            <p class="text-[10px] font-bold text-amber-800">Total Order</p>
+            <b class="text-base text-stone-900">${data.totalOrders}</b>
+          </div>
+          <div class="rounded-2xl bg-orange-50 border border-orange-200/80 p-2.5">
+            <p class="text-[10px] font-bold text-orange-800">Total Kue</p>
+            <b class="text-base text-[#B31B0E]">${data.totalQty}</b>
+          </div>
+          <div class="rounded-2xl ${data.pendingCount === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'} border p-2.5">
+            <p class="text-[10px] font-bold ${data.pendingCount === 0 ? 'text-emerald-700' : 'text-rose-700'}">Belum Selesai</p>
+            <b class="text-base ${data.pendingCount === 0 ? 'text-emerald-700' : 'text-rose-700'}">${data.pendingCount}</b>
+          </div>
+        </div>
+
+        <!-- Total Produksi Per Jenis Kue -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold text-stone-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-fire-burner text-amber-500"></i> Rekap Kue yang Harus Dibuat
+          </h4>
+          <div class="space-y-1.5">
+            ${data.cakes.map((c) => `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                c.pendingQty === 0 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800' : 'bg-amber-50/70 border-amber-200/80 text-stone-800'
+              }">
+                <span class="font-bold break-words ${c.pendingQty === 0 ? 'line-through' : ''}">${escapeHtml(c.name)}</span>
+                <span class="shrink-0 px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
+                  c.pendingQty === 0 ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
+                }">${c.qty} ${escapeHtml(c.unit)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Checklist Detail Per Pemesan -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold text-stone-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check text-[#B31B0E]"></i> Checklist Per Pemesan (Ketuk kotak jika selesai)
+          </h4>
+          <div class="space-y-2">
+            ${data.orders.map((o) => {
+              const done = isOrderProdDone(o.id);
+              return `
+                <div class="p-3 rounded-2xl border transition space-y-2 ${
+                  done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-stone-200'
+                }">
+                  <div class="flex items-start gap-2.5">
+                    <button type="button" onclick="toggleOrderProdDone('${escapeHtml(o.id)}')"
+                      class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition active:scale-90 ${
+                        done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-amber-400 text-transparent hover:border-[#B31B0E]'
+                      }">
+                      <i class="fa-solid fa-check text-[11px]"></i>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <b class="text-xs sm:text-sm ${done ? 'line-through text-stone-500' : 'text-stone-900'}">${escapeHtml(o.customerName)}</b>
+                        <div class="flex items-center gap-1.5">
+                          ${getStatusBadgeHtml(o.status)}
+                          <button type="button" onclick="closeModal('modal-production'); openNotaModal('${escapeHtml(o.id)}')"
+                            class="px-2 py-0.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[10px] font-bold">Nota</button>
+                        </div>
+                      </div>
+                      <ul class="mt-1 space-y-0.5 text-[11px] text-stone-700">
+                        ${(o.items || []).map((it) => `<li>• <b>${it.qty} ${escapeHtml(it.unit)}</b> ${escapeHtml(it.name)}</li>`).join('')}
+                      </ul>
+                      ${o.notes ? `<p class="text-[11px] italic text-amber-800 bg-amber-50 px-2 py-1 rounded-lg mt-1.5"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHtml(o.notes)}</p>` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function buildProductionSummaryText(dateStr) {
+      const data = getProductionDataForDate(dateStr);
+      const isToday = data.dateStr === getTodayStr();
+      const lines = [
+        `*JADWAL PRODUKSI MAIRA CAKE*`,
+        `${isToday ? 'HARI INI' : 'TANGGAL'}: ${formatDateLongID(data.dateStr)}`,
+        `Total: ${data.totalOrders} order · ${data.totalQty} item kue`,
+        `------------------------`,
+        `*RINGKASAN KUE YANG DIBUAT:*`,
+        ...(data.cakes.length
+          ? data.cakes.map((c, idx) => `${idx + 1}. ${c.name} = *${c.qty} ${c.unit}*`)
+          : ['- Belum ada pesanan']),
+        `------------------------`,
+        `*RINCIAN PER PEMESAN:*`,
+        ...data.orders.map((o, idx) => {
+          const mark = isOrderProdDone(o.id) ? '[SELESAI] ' : '[ ] ';
+          const list = (o.items || []).map((i) => `${i.qty} ${i.unit} ${i.name}`).join(', ');
+          return `${idx + 1}. ${mark}*${o.customerName}* (${o.status})\n   ${list}${o.notes ? `\n   Catatan: ${o.notes}` : ''}`;
+        })
+      ];
+      return lines.join('\n');
+    }
+
+    function copyProductionSummaryText() {
+      const targetDate = state.prodModalTab === 'tomorrow' ? addDaysFromToday(1) : getTodayStr();
+      copyTextToClipboard(buildProductionSummaryText(targetDate), 'Daftar produksi dapur berhasil disalin!');
+    }
+
+    function shareProductionToWhatsApp() {
+      const targetDate = state.prodModalTab === 'tomorrow' ? addDaysFromToday(1) : getTodayStr();
+      const txt = encodeURIComponent(buildProductionSummaryText(targetDate));
+      window.open(`https://wa.me/?text=${txt}`, '_blank', 'noopener');
+    }
+
+    function updateBrowserNotifUI() {
+      const btn = document.getElementById('btn-toggle-browser-notif');
+      const st = document.getElementById('browser-notif-status');
+      const ic = document.getElementById('browser-notif-icon');
+      if (!btn || !st || !ic) return;
+
+      const supported = typeof window !== 'undefined' && 'Notification' in window;
+      if (!supported) {
+        ic.className = 'fa-solid fa-bell-slash text-stone-400 text-sm shrink-0';
+        st.textContent = 'Pengingat otomatis aktif di dalam aplikasi';
+        btn.textContent = 'Tes Pengingat';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition';
+        return;
+      }
+
+      if (state.browserNotifEnabled && Notification.permission === 'granted') {
+        ic.className = 'fa-solid fa-bell text-emerald-600 text-sm shrink-0';
+        st.textContent = 'Aktif · Pengingat muncul otomatis saat buka aplikasi';
+        btn.textContent = 'Aktif ✓';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition';
+      } else if (Notification.permission === 'denied') {
+        ic.className = 'fa-solid fa-bell-slash text-rose-500 text-sm shrink-0';
+        st.textContent = 'Izin notifikasi diblokir browser (pengingat dalam app tetap aktif)';
+        btn.textContent = 'Tes Pengingat';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-stone-200 text-stone-700 text-[11px] font-bold transition';
+      } else {
+        ic.className = 'fa-solid fa-bell text-amber-500 text-sm shrink-0';
+        st.textContent = 'Aktifkan pengingat otomatis saat ada order hari ini';
+        btn.textContent = 'Aktifkan';
+        btn.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition active:scale-95';
+      }
+    }
+
+    async function toggleBrowserNotif() {
+      playGentleReminderChime();
+      if (!('Notification' in window)) {
+        sendBrowserProductionNotif(true);
+        return;
+      }
+
+      if (state.browserNotifEnabled && Notification.permission === 'granted') {
+        state.browserNotifEnabled = false;
+        safeSetStorage(STORAGE_KEYS.NOTIF_PREF, '0');
+        updateBrowserNotifUI();
+        showToast('Notifikasi pop-up browser dimatikan.', 'info');
+        return;
+      }
+
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          state.browserNotifEnabled = true;
+          safeSetStorage(STORAGE_KEYS.NOTIF_PREF, '1');
+          updateBrowserNotifUI();
+          sendBrowserProductionNotif(true);
+        } else {
+          updateBrowserNotifUI();
+          sendBrowserProductionNotif(true);
+        }
+      } catch (e) {
+        sendBrowserProductionNotif(true);
+      }
+    }
+
+    function sendBrowserProductionNotif(forceToast = false) {
+      const todayData = getProductionDataForDate(getTodayStr());
+      const cakePreview = todayData.cakes
+        .slice(0, 3)
+        .map((c) => `${c.name} (${c.qty} ${c.unit})`)
+        .join(', ');
+
+      const title = todayData.pendingCount > 0
+        ? `Produksi Hari Ini: ${todayData.pendingCount} Order (${todayData.totalQty} Item)`
+        : 'Pengingat Dapur Maira Cake';
+      const body = todayData.pendingCount > 0
+        ? `Harus dikerjakan: ${cakePreview}${todayData.cakes.length > 3 ? ', dll.' : ''}`
+        : (todayData.totalOrders > 0 ? 'Semua jadwal produksi hari ini sudah selesai!' : 'Belum ada jadwal produksi untuk hari ini.');
+
+      if (forceToast || todayData.pendingCount > 0) {
+        showToast(`${title} — ${body}`, todayData.pendingCount > 0 ? 'warning' : 'success');
+      }
+
+      if (state.browserNotifEnabled && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body, icon: state.activeLogoSrc });
+        } catch (e) {}
+      }
+    }
+
+    function maybeTriggerStartupProductionAlert() {
+      const todayData = getProductionDataForDate(getTodayStr());
+      if (todayData.pendingCount <= 0) return;
+      const sig = `${todayData.dateStr}:${todayData.orders.map((o) => o.id).join(',')}`;
+      if (state.startupAlertSignature === sig) return;
+      state.startupAlertSignature = sig;
+      sendBrowserProductionNotif(false);
+    }
+
+    /*************************************************************************
      * 8. FORM INPUT ORDER MULTI-ITEM, MENU CEPAT & STATUS DP / LUNAS
      *************************************************************************/
     function renderQuickMenuChips() {
@@ -2076,6 +2734,32 @@
       }
     }
 
+    function updateOrderPickupDateDisplay() {
+      const inp = document.getElementById('inp-pickup-date');
+      const disp = document.getElementById('inp-pickup-display');
+      const clearBtn = document.getElementById('btn-clear-pickup');
+      const chev = document.getElementById('ico-pickup-chevron');
+      if (!inp || !disp) return;
+      if (inp.value) {
+        disp.textContent = formatDateID(inp.value);
+        disp.className = 'text-sm font-semibold text-amber-900 select-none flex-1 truncate';
+        if (clearBtn) { clearBtn.classList.remove('hidden'); clearBtn.classList.add('inline-flex'); }
+        if (chev) chev.classList.add('hidden');
+      } else {
+        disp.textContent = 'Sama tgl pesan';
+        disp.className = 'text-sm font-semibold text-stone-400 select-none flex-1 truncate';
+        if (clearBtn) { clearBtn.classList.add('hidden'); clearBtn.classList.remove('inline-flex'); }
+        if (chev) chev.classList.remove('hidden');
+      }
+    }
+
+    function clearPickupDate(ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const inp = document.getElementById('inp-pickup-date');
+      if (inp) inp.value = '';
+      updateOrderPickupDateDisplay();
+    }
+
     function resetOrderForm() {
       state.editingOrderId = null;
       document.getElementById('order-form-title').textContent = 'Input Orderan Baru';
@@ -2084,6 +2768,9 @@
       document.getElementById('inp-customer').value = '';
       document.getElementById('inp-date').value = getTodayStr();
       updateOrderDateDisplay();
+      const pickupInp = document.getElementById('inp-pickup-date');
+      if (pickupInp) pickupInp.value = '';
+      updateOrderPickupDateDisplay();
       document.getElementById('inp-notes').value = '';
       document.getElementById('inp-dp').value = '';
       document.getElementById('order-items-container').innerHTML = '';
@@ -2102,6 +2789,9 @@
       document.getElementById('inp-customer').value = o.customerName;
       document.getElementById('inp-date').value = o.date;
       updateOrderDateDisplay();
+      const pickupInp = document.getElementById('inp-pickup-date');
+      if (pickupInp) pickupInp.value = o.pickupDate || '';
+      updateOrderPickupDateDisplay();
       document.getElementById('inp-notes').value = o.notes || '';
       document.getElementById('inp-dp').value = o.status === 'DP' ? o.dpAmount : '';
       const container = document.getElementById('order-items-container');
@@ -2237,6 +2927,8 @@
       if (ev && ev.preventDefault) ev.preventDefault();
       const customerName = (document.getElementById('inp-customer').value || '').trim();
       const date = normalizeDateStr(document.getElementById('inp-date').value || getTodayStr());
+      const rawPickupVal = (document.getElementById('inp-pickup-date')?.value || '').trim();
+      const pickupDate = rawPickupVal ? normalizeDateStr(rawPickupVal) : '';
       const notes = (document.getElementById('inp-notes').value || '').trim();
       const items = collectOrderItems();
 
@@ -2268,7 +2960,7 @@
         date,
         customerName,
         phone: existing ? existing.phone : '',
-        pickupDate: existing ? (existing.pickupDate || existing.eventDate || '') : '',
+        pickupDate,
         notes,
         items,
         total,
@@ -2392,6 +3084,7 @@
                 </div>
                 <p class="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
                   <span><i class="fa-regular fa-calendar mr-1 text-[#B31B0E]"></i><b>${formatDateID(o.date)}</b></span>
+                  ${o.pickupDate && o.pickupDate !== o.date ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]"><i class="fa-solid fa-fire-burner mr-1"></i>Produksi: ${formatDateID(o.pickupDate)}</span>` : ''}
                   <span class="font-mono text-stone-400">${escapeHtml(o.id)}</span>
                 </p>
               </div>
@@ -4074,6 +4767,7 @@
           closeModal('modal-nota');
           closeModal('modal-payment');
           closeModal('modal-confirm');
+          closeModal('modal-production');
         }
       });
     }
@@ -4088,6 +4782,7 @@
         updateConnectionUI();
         refreshAllViews();
         switchTab('dashboard');
+        maybeTriggerStartupProductionAlert();
         registerServiceWorker();
         setupAutoSync();
 
