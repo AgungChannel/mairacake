@@ -13,7 +13,6 @@
   <!-- Favicon & Ikon Aplikasi (diperbarui otomatis oleh JS sesuai logo aktif) -->
   <link id="favicon-link" rel="icon" type="image/svg+xml" href="" />
   <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
-  <link rel="manifest" href="manifest.json" />
 
   <!-- Font Google: Inter (UI modern & jelas) + Dancing Script (aksen logo) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -652,22 +651,22 @@
         </button>
       </div>
 
-      <!-- Sub-tab Rekap Berwarna -->
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <!-- Sub-tab Rekap Berwarna (Grid 2x2 di HP agar muat 1 layar tanpa scroll horizontal) -->
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
         <button type="button" data-recap-sub="customer" onclick="setRecapSub('customer')"
-          class="recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
+          class="recap-sub-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
           <i class="fa-solid fa-users"></i> Per Pemesan
         </button>
         <button type="button" data-recap-sub="date" onclick="setRecapSub('date')"
-          class="recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
+          class="recap-sub-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
           <i class="fa-solid fa-calendar-day"></i> Per Tanggal
         </button>
         <button type="button" data-recap-sub="month" onclick="setRecapSub('month')"
-          class="recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
+          class="recap-sub-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
           <i class="fa-solid fa-calendar-days"></i> Per Bulan
         </button>
         <button type="button" data-recap-sub="year" onclick="setRecapSub('year')"
-          class="recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
+          class="recap-sub-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-2xl border border-orange-100 bg-white text-xs sm:text-sm font-bold text-stone-600 transition">
           <i class="fa-solid fa-calendar"></i> Per Tahun
         </button>
       </div>
@@ -1380,7 +1379,7 @@
         canvas.height = size;
         const ctx = canvas.getContext('2d');
 
-        // Background putih bersih dengan aksen sudut membulat lembut
+        // Background putih bersih
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, size, size);
 
@@ -1449,13 +1448,16 @@
 
       const remaining = Math.max(0, total - (rawStatus === 'Lunas' ? total : dpAmount));
       const date = normalizeDateStr(raw && (raw.date || raw.orderDate));
+      const rawPickup = raw && (raw.pickupDate || raw.eventDate);
+      const pickupDate = rawPickup ? normalizeDateStr(rawPickup) : '';
 
       return {
         id: String((raw && raw.id) || generateOrderId(date)),
         date,
         customerName: String((raw && (raw.customerName || raw.customer)) || 'Tanpa Nama').trim() || 'Tanpa Nama',
         phone: String((raw && raw.phone) || '').trim(),
-        eventDate: raw && raw.eventDate ? normalizeDateStr(raw.eventDate) : '',
+        pickupDate,
+        eventDate: pickupDate,
         notes: String((raw && raw.notes) || '').trim(),
         items,
         total,
@@ -1739,14 +1741,17 @@
       updateConnectionUI();
       showGsheetTestResult('Menguji koneksi ke Google Sheets...', true);
       try {
+        const ping = await gsheetGet({ action: 'ping' });
+        if (ping && ping.ok === false) throw new Error(ping.error || 'Gagal ping server');
         await syncFromGsheet(false);
-        showGsheetTestResult(`Terhubung! ${state.orders.length} orderan berhasil disinkronkan dari Google Sheets.`, true);
+        showGsheetTestResult(`${(ping && ping.message) ? ping.message + ' · ' : 'Terhubung! '}${state.orders.length} orderan tersinkron.`, true);
         showToast('Koneksi Google Sheets aktif!', 'success');
       } catch (e) {
         showGsheetTestResult('Gagal terhubung: ' + e.message, false);
       }
     }
 
+    // Diselaraskan dengan action 'syncAll' pada Code.gs (fallback satu per satu jika perlu)
     async function pushAllLocalToGsheet() {
       if (!state.gsheetUrl) {
         showToast('Hubungkan URL Google Sheets terlebih dahulu!', 'warning');
@@ -1757,8 +1762,8 @@
       try {
         let bulkOk = false;
         try {
-          const res = await gsheetPost({ action: 'bulkSync', orders: state.orders, catalog: state.catalog });
-          if (res && res.ok !== false && !/unknown action/i.test(String(res.error || ''))) {
+          const res = await gsheetPost({ action: 'syncAll', orders: state.orders, catalog: state.catalog });
+          if (res && res.ok !== false && !/(unknown action|tidak dikenal)/i.test(String(res.error || ''))) {
             bulkOk = true;
           }
         } catch (e) {
@@ -2263,7 +2268,7 @@
         date,
         customerName,
         phone: existing ? existing.phone : '',
-        eventDate: existing ? existing.eventDate : '',
+        pickupDate: existing ? (existing.pickupDate || existing.eventDate || '') : '',
         notes,
         items,
         total,
@@ -2431,8 +2436,10 @@
       }).join('');
     }
 
-    function openOrdersFilteredByCustomer(name) {
-      document.getElementById('filter-search').value = name || '';
+    function openOrdersFilteredByCustomer(encodedName) {
+      let decoded = '';
+      try { decoded = decodeURIComponent(encodedName || ''); } catch (e) { decoded = encodedName || ''; }
+      document.getElementById('filter-search').value = decoded;
       document.getElementById('filter-status').value = 'ALL';
       document.getElementById('filter-month').value = 'ALL';
       switchTab('orders');
@@ -2524,8 +2531,7 @@
     /*************************************************************************
      * 10. REKAP LAPORAN (PER PEMESAN, PER TANGGAL, PER BULAN & PER TAHUN)
      *************************************************************************/
-    function setRecapSub(sub) {
-      state.activeRecapSub = sub;
+    function updateRecapSubButtons(sub) {
       const activeGradients = {
         customer: 'bg-gradient-to-r from-violet-500 to-purple-600',
         date: 'bg-gradient-to-r from-amber-500 to-orange-500',
@@ -2535,32 +2541,23 @@
       document.querySelectorAll('.recap-sub-btn').forEach((btn) => {
         const key = btn.dataset.recapSub;
         const isActive = key === sub;
-        btn.className = `recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition ${
+        btn.className = `recap-sub-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition ${
           isActive
             ? `active ${activeGradients[key] || 'bg-emerald-600'}`
             : 'border-orange-100 bg-white text-stone-600 hover:bg-orange-50/50'
         }`;
       });
+    }
+
+    function setRecapSub(sub) {
+      state.activeRecapSub = sub;
+      updateRecapSubButtons(sub);
       renderRecap();
     }
 
     function renderRecap() {
       const sub = state.activeRecapSub || 'customer';
-      // Sinkronkan warna tombol aktif
-      const activeGradients = {
-        customer: 'bg-gradient-to-r from-violet-500 to-purple-600',
-        date: 'bg-gradient-to-r from-amber-500 to-orange-500',
-        month: 'bg-gradient-to-r from-emerald-500 to-teal-600',
-        year: 'bg-gradient-to-r from-sky-500 to-blue-600'
-      };
-      document.querySelectorAll('.recap-sub-btn').forEach((btn) => {
-        const key = btn.dataset.recapSub;
-        btn.className = `recap-sub-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-bold transition ${
-          key === sub
-            ? `active ${activeGradients[key] || 'bg-emerald-600'}`
-            : 'border-orange-100 bg-white text-stone-600 hover:bg-orange-50/50'
-        }`;
-      });
+      updateRecapSubButtons(sub);
 
       if (sub === 'customer') renderRecapCustomer();
       else if (sub === 'date') renderRecapDate();
@@ -2600,7 +2597,46 @@
       }
 
       box.innerHTML = `
-        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+        <!-- Tampilan HP: Kartu ringkas 1 layar penuh tanpa scroll horizontal -->
+        <div class="md:hidden space-y-2.5">
+          ${rows.map((r) => `
+            <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h4 class="font-extrabold text-sm text-stone-800 leading-snug break-words">${escapeHtml(r.name)}</h4>
+                  <p class="text-[11px] text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span class="font-bold text-violet-700">${r.count}x order</span>
+                    <span>·</span>
+                    <span class="font-semibold text-stone-600">${r.qty} item</span>
+                    <span>·</span>
+                    <span class="text-stone-400">${formatDateID(r.lastDate)}</span>
+                  </p>
+                </div>
+                <button type="button" onclick="openOrdersFilteredByCustomer('${encodeURIComponent(r.name)}')"
+                  class="shrink-0 px-2.5 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-bold text-[11px] transition active:scale-95">
+                  Detail
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-stone-100 text-center">
+                <div class="rounded-xl bg-orange-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-stone-500">Total Omzet</p>
+                  <p class="text-[11px] font-extrabold text-[#B31B0E] leading-tight mt-0.5 break-words">${formatRupiah(r.total)}</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-emerald-700">Dibayar</p>
+                  <p class="text-[11px] font-extrabold text-emerald-700 leading-tight mt-0.5 break-words">${formatRupiah(r.paid)}</p>
+                </div>
+                <div class="rounded-xl ${r.rem > 0 ? 'bg-rose-50/80' : 'bg-stone-50'} px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">Sisa</p>
+                  <p class="text-[11px] font-extrabold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'} leading-tight mt-0.5 break-words">${formatRupiah(r.rem)}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tampilan Desktop: Tabel lengkap -->
+        <div class="hidden md:block bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-violet-50 text-violet-950 font-extrabold border-b border-violet-100">
@@ -2624,7 +2660,7 @@
                     <td class="px-3 py-3 text-right font-bold text-emerald-700">${formatRupiah(r.paid)}</td>
                     <td class="px-3 py-3 text-right font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">${formatRupiah(r.rem)}</td>
                     <td class="px-3 py-3 text-center">
-                      <button type="button" onclick="openOrdersFilteredByCustomer('${escapeHtml(r.name.replace(/'/g, "\\'"))}')" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold text-[11px]">Detail</button>
+                      <button type="button" onclick="openOrdersFilteredByCustomer('${encodeURIComponent(r.name)}')" class="px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 font-bold text-[11px]">Detail</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -2699,10 +2735,10 @@
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Orderan</p><b class="text-lg text-stone-900">${dayOrders.length}</b></div>
-          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Omzet Tanggal</p><b class="text-lg text-[#B31B0E]">${formatRupiah(dayTotal)}</b></div>
-          <div class="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-card"><p class="text-[10px] font-bold text-emerald-600">Dibayar</p><b class="text-lg text-emerald-700">${formatRupiah(dayPaid)}</b></div>
-          <div class="bg-white rounded-2xl p-3.5 border border-rose-100 shadow-card"><p class="text-[10px] font-bold text-rose-500">Sisa</p><b class="text-lg text-rose-700">${formatRupiah(dayRem)}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Orderan</p><b class="text-base sm:text-lg text-stone-900">${dayOrders.length}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-card"><p class="text-[10px] font-bold text-stone-400">Omzet Tanggal</p><b class="text-base sm:text-lg text-[#B31B0E] break-words">${formatRupiah(dayTotal)}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-card"><p class="text-[10px] font-bold text-emerald-600">Dibayar</p><b class="text-base sm:text-lg text-emerald-700 break-words">${formatRupiah(dayPaid)}</b></div>
+          <div class="bg-white rounded-2xl p-3.5 border border-rose-100 shadow-card"><p class="text-[10px] font-bold text-rose-500">Sisa</p><b class="text-base sm:text-lg text-rose-700 break-words">${formatRupiah(dayRem)}</b></div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -2711,9 +2747,9 @@
               <i class="fa-solid fa-fire-burner text-amber-500"></i> Total Produksi Kue (${formatDateID(selDate)})
             </h4>
             ${prodRows.length ? prodRows.map((p) => `
-              <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-100 text-xs">
-                <b class="text-stone-800">${escapeHtml(p.name)}</b>
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-extrabold text-[11px]">${p.qty} ${escapeHtml(p.unit)}</span>
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-100 text-xs">
+                <b class="text-stone-800 break-words">${escapeHtml(p.name)}</b>
+                <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-extrabold text-[11px]">${p.qty} ${escapeHtml(p.unit)}</span>
               </div>
             `).join('') : '<p class="text-xs text-stone-400 italic py-4 text-center">Tidak ada pesanan di tanggal ini.</p>'}
           </div>
@@ -2737,7 +2773,37 @@
 
         <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
           <div class="px-4 py-3 border-b border-orange-100 bg-orange-50/40 text-xs font-extrabold text-stone-700">Riwayat Semua Tanggal</div>
-          <div class="overflow-x-auto">
+
+          <!-- Tampilan HP: Daftar kartu tanpa scroll horizontal -->
+          <div class="md:hidden divide-y divide-stone-100">
+            ${allDates.length ? allDates.map((d) => `
+              <div onclick="setRecapDate('${d.date}')" class="p-3.5 cursor-pointer space-y-2 transition ${d.date === selDate ? 'bg-amber-50/90' : 'hover:bg-amber-50/40'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-xs text-stone-800 flex items-center gap-1.5">
+                    <i class="fa-regular fa-calendar text-amber-600"></i>${formatDateID(d.date)}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[10px]">${d.count}x order</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center">
+                  <div class="rounded-xl bg-orange-50/70 px-1.5 py-1.5">
+                    <p class="text-[10px] font-bold text-stone-500">Omzet</p>
+                    <p class="text-[11px] font-extrabold text-[#B31B0E] leading-tight mt-0.5 break-words">${formatRupiah(d.total)}</p>
+                  </div>
+                  <div class="rounded-xl bg-emerald-50/70 px-1.5 py-1.5">
+                    <p class="text-[10px] font-bold text-emerald-700">Dibayar</p>
+                    <p class="text-[11px] font-extrabold text-emerald-700 leading-tight mt-0.5 break-words">${formatRupiah(d.paid)}</p>
+                  </div>
+                  <div class="rounded-xl ${d.rem > 0 ? 'bg-rose-50/80' : 'bg-stone-50'} px-1.5 py-1.5">
+                    <p class="text-[10px] font-bold ${d.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">Sisa</p>
+                    <p class="text-[11px] font-extrabold ${d.rem > 0 ? 'text-rose-600' : 'text-stone-400'} leading-tight mt-0.5 break-words">${formatRupiah(d.rem)}</p>
+                  </div>
+                </div>
+              </div>
+            `).join('') : '<p class="p-6 text-center text-xs text-stone-400">Belum ada riwayat tanggal.</p>'}
+          </div>
+
+          <!-- Tampilan Desktop: Tabel lengkap -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-stone-50 text-stone-500 font-bold border-b border-stone-100">
                 <tr><th class="px-4 py-2.5">Tanggal</th><th class="px-3 py-2.5 text-center">Order</th><th class="px-3 py-2.5 text-right">Omzet</th><th class="px-3 py-2.5 text-right">Dibayar</th><th class="px-3 py-2.5 text-right">Sisa</th></tr>
@@ -2804,7 +2870,7 @@
               ${years.map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
           </div>
-          <div class="flex flex-wrap gap-3 text-xs">
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
             <span>Total ${yr}: <b class="text-[#B31B0E]">${formatRupiah(yrTotal)}</b></span>
             <span>Dibayar: <b class="text-emerald-700">${formatRupiah(yrPaid)}</b></span>
             <span>Sisa: <b class="text-rose-600">${formatRupiah(yrRem)}</b></span>
@@ -2815,7 +2881,45 @@
           <div class="relative h-64 w-full"><canvas id="chart-recap-month"></canvas></div>
         </div>
 
-        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+        <!-- Tampilan HP: Kartu bulanan tanpa scroll horizontal -->
+        <div class="md:hidden space-y-2">
+          ${rows.map((r) => r.count === 0 ? `
+            <div class="bg-white/75 rounded-2xl px-3.5 py-2.5 border border-stone-200/70 flex items-center justify-between text-xs opacity-60">
+              <span class="font-bold text-stone-700">${r.label} ${yr}</span>
+              <span class="text-[11px] text-stone-400">0 order · Rp 0</span>
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-card space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <h4 class="font-extrabold text-sm text-stone-800">${r.label} ${yr}</h4>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">${r.count}x</span>
+                </div>
+                <button type="button" onclick="openOrdersFilteredByMonth('${r.ym}')"
+                  class="shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] transition active:scale-95">
+                  Lihat
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-stone-100 text-center">
+                <div class="rounded-xl bg-orange-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-stone-500">Omzet</p>
+                  <p class="text-[11px] font-extrabold text-[#B31B0E] leading-tight mt-0.5 break-words">${formatRupiah(r.total)}</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-emerald-700">Dibayar</p>
+                  <p class="text-[11px] font-extrabold text-emerald-700 leading-tight mt-0.5 break-words">${formatRupiah(r.paid)}</p>
+                </div>
+                <div class="rounded-xl ${r.rem > 0 ? 'bg-rose-50/80' : 'bg-stone-50'} px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">Sisa</p>
+                  <p class="text-[11px] font-extrabold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'} leading-tight mt-0.5 break-words">${formatRupiah(r.rem)}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tampilan Desktop: Tabel lengkap -->
+        <div class="hidden md:block bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-emerald-50 text-emerald-950 font-extrabold border-b border-emerald-100">
@@ -2908,7 +3012,41 @@
         <div class="bg-white rounded-3xl p-5 border border-orange-100 shadow-card">
           <div class="relative h-60 w-full"><canvas id="chart-recap-year"></canvas></div>
         </div>
-        <div class="bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
+
+        <!-- Tampilan HP: Kartu tahunan tanpa scroll horizontal -->
+        <div class="md:hidden space-y-2.5">
+          ${rows.slice().reverse().map((r) => `
+            <div class="bg-white rounded-2xl p-3.5 border border-sky-100 shadow-card space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h4 class="font-extrabold text-base text-stone-800">Tahun ${r.year}</h4>
+                  <p class="text-[11px] text-stone-500 font-semibold">${r.count}x order · ${r.qty} item kue</p>
+                </div>
+                <button type="button" onclick="jumpToRecapMonthYear('${r.year}')"
+                  class="shrink-0 px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-[11px] transition active:scale-95">
+                  Per Bulan
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-stone-100 text-center">
+                <div class="rounded-xl bg-orange-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-stone-500">Omzet</p>
+                  <p class="text-[11px] font-extrabold text-[#B31B0E] leading-tight mt-0.5 break-words">${formatRupiah(r.total)}</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50/70 px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold text-emerald-700">Dibayar</p>
+                  <p class="text-[11px] font-extrabold text-emerald-700 leading-tight mt-0.5 break-words">${formatRupiah(r.paid)}</p>
+                </div>
+                <div class="rounded-xl ${r.rem > 0 ? 'bg-rose-50/80' : 'bg-stone-50'} px-1.5 py-1.5">
+                  <p class="text-[10px] font-bold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'}">Sisa</p>
+                  <p class="text-[11px] font-extrabold ${r.rem > 0 ? 'text-rose-600' : 'text-stone-400'} leading-tight mt-0.5 break-words">${formatRupiah(r.rem)}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tampilan Desktop: Tabel lengkap -->
+        <div class="hidden md:block bg-white rounded-3xl border border-orange-100 shadow-card overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-sky-50 text-sky-950 font-extrabold border-b border-sky-100">
@@ -3224,7 +3362,6 @@
       const o = state.orders.find((x) => x.id === state.activeNotaOrderId);
       if (!o) return;
 
-      // Gunakan file yang sudah disiapkan agar tetap sinkron dalam user gesture (penting untuk Safari/iOS)
       let file = (state.activeNotaImageOrderId === o.id && state.activeNotaImageFile) ? state.activeNotaImageFile : null;
       let blob = (state.activeNotaImageOrderId === o.id && state.activeNotaImageBlob) ? state.activeNotaImageBlob : null;
       let waitedForBuild = false;
@@ -3270,9 +3407,7 @@
           showToast('Gambar nota siap dikirim ke WhatsApp!', 'success');
           return;
         } catch (err) {
-          // Batal dibagikan oleh pengguna
           if (err && err.name === 'AbortError') return;
-          // Jika browser menolak share karena user gesture habis saat render pertama, tampilkan 1 tombol ulang instan
           if (waitedForBuild && err && err.name === 'NotAllowedError') {
             showNotaWaHelper(o, false, file.name, true);
             showToast('Gambar siap! Ketuk "Bagikan Gambar" untuk mengirim ke WhatsApp.', 'info');
@@ -3341,7 +3476,6 @@
           if (ctx.measureText(word).width <= maxWidth) {
             current = word;
           } else {
-            // Pecah kata super panjang agar tidak keluar kotak
             let chunk = '';
             for (const ch of word) {
               if (ctx.measureText(chunk + ch).width <= maxWidth) {
@@ -3453,7 +3587,6 @@
     }
 
     async function renderNotaCanvas(o, useLogoImg = true) {
-      // Tunggu font web sebentar (maks 400ms) agar hasil PNG tetap tajam walau offline
       try {
         if (document.fonts && document.fonts.ready) {
           await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 400))]);
@@ -3462,7 +3595,7 @@
 
       const logoImg = useLogoImg ? await loadLogoImageForCanvas(state.activeLogoSrc) : null;
       const fontFamily = '"Inter", system-ui, -apple-system, Arial, sans-serif';
-      const scale = 2; // Resolusi 2x HD (1040px wide) agar tajam saat dikirim lewat WhatsApp
+      const scale = 2;
       const W = 520;
       const outerPad = 20;
       const cardX = outerPad;
@@ -3473,7 +3606,6 @@
       const rightX = cardX + cardW - innerPad;
       const innerW = cardW - innerPad * 2;
 
-      // Kanvas ukur untuk menghitung tinggi otomatis (teks item & catatan yang panjang)
       const mCanvas = document.createElement('canvas');
       const mCtx = mCanvas.getContext('2d');
 
@@ -3512,7 +3644,6 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(scale, scale);
 
-      // Background luar putih bersih + kartu krem berborder putus-putus persis pratinjau nota
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, W, H);
 
@@ -3528,7 +3659,6 @@
       let y = cardY + 26;
       const centerX = W / 2;
 
-      // Logo Maira Cake
       const maxLogoW = 172;
       const maxLogoH = 92;
       if (logoImg && logoImg.width > 0 && logoImg.height > 0) {
@@ -3557,7 +3687,6 @@
       ctx.fillStyle = '#047857';
       ctx.fillText(STORE_INFO.phone, startPhoneX + iconGap, y);
 
-      // Pembatas 1
       y += 22;
       const drawDivider = (dy) => {
         ctx.strokeStyle = '#FCD34D';
@@ -3571,7 +3700,6 @@
       };
       drawDivider(y);
 
-      // Info Order
       y += 24;
       ctx.textBaseline = 'middle';
       ctx.font = `500 13.5px ${fontFamily}`;
@@ -3606,11 +3734,9 @@
       });
       y += (customerLines.length - 1) * 20 + 22;
 
-      // Pembatas 2
       drawDivider(y);
       y += 24;
 
-      // Daftar Item Pesanan
       wrappedItems.forEach(({ item: it, lines, blockH }) => {
         ctx.textAlign = 'left';
         ctx.fillStyle = '#1C1917';
@@ -3634,7 +3760,6 @@
       drawDivider(y);
       y += 28;
 
-      // Ringkasan Total, Dibayar / DP & Sisa
       const paid = o.status === 'Lunas' ? o.total : o.dpAmount;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#B31B0E';
@@ -3663,7 +3788,6 @@
       ctx.font = `700 14px ${fontFamily}`;
       ctx.fillText(formatRupiah(o.remaining), rightX, y);
 
-      // Kotak Catatan (jika ada)
       if (noteLines.length) {
         y += 24;
         drawRoundRectPath(ctx, leftX, y, innerW, noteBoxH, 12);
@@ -3682,7 +3806,6 @@
         y += noteBoxH;
       }
 
-      // Stempel Status miring (-10°) persis desain pratinjau
       const stampText = String(o.status || 'BELUM BAYAR').toUpperCase();
       const stampStyle = o.status === 'Lunas'
         ? { border: '#059669', text: '#059669', bg: 'rgba(236, 253, 245, 0.85)' }
@@ -3710,7 +3833,6 @@
       drawSpacedCenteredText(ctx, stampText, 0, 1, 2.5);
       ctx.restore();
 
-      // Footer
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#A8A29E';
@@ -3724,7 +3846,6 @@
       try {
         let canvas = await renderNotaCanvas(o, true);
         let blob = await canvasToBlobSafe(canvas);
-        // Pengaman jika logo eksternal membuat canvas terkena CORS taint
         if (!blob) {
           canvas = await renderNotaCanvas(o, false);
           blob = await canvasToBlobSafe(canvas);
@@ -3862,7 +3983,7 @@
         try {
           const data = JSON.parse(e.target.result);
           if (!Array.isArray(data.orders)) throw new Error('Format JSON tidak valid');
-          state.orders = data.orders;
+          state.orders = data.orders.map(normalizeOrder);
           if (Array.isArray(data.catalog) && data.catalog.length) state.catalog = data.catalog;
           sortOrders();
           saveLocalState();
